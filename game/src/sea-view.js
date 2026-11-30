@@ -709,7 +709,7 @@ export function shipFaces(s, cam, v, sky, items) {
       const y0 = deckY + 1.6;
       const y1 = m.h * 0.82;
       if (power > 0) {
-        foreAftSail(items, cam, P, [[0, y0, mz], [0, y1, mz], [Math.sin(boom) * len * 0.9, y1 - 1.2, mz - Math.cos(boom) * len * 0.9], [Math.sin(boom) * len, y0, mz - Math.cos(boom) * len]], boom, fill, sail, tear, s.id + mi);
+        foreAftSail(items, cam, P, [[0, y0, mz], [0, y1, mz], [Math.sin(boom) * len * 0.9, y1 - 1.2, mz - Math.cos(boom) * len * 0.9], [Math.sin(boom) * len, y0, mz - Math.cos(boom) * len]], boom, fill, sail, tear, s.id + mi, mi === c.masts.length - 1 ? s.side.mark : null);
         if (m.rig === 'gafftop') foreAftSail(items, cam, P, [[0, y1 + 0.4, mz], [0, m.h * 0.98, mz], [Math.sin(boom) * len * 0.6, y1 + 0.4, mz - Math.cos(boom) * len * 0.6]], boom, fill, sail, tear, s.id + mi + 9);
       } else lineItem(items, cam, P(0, y0, mz), P(Math.sin(boom) * len, y0, mz - Math.cos(boom) * len), shade(sail, 0.8), 0.7);
     } else if (m.rig === 'lateen') {
@@ -790,7 +790,7 @@ function squareSail(items, cam, P, mz, w, y0, y1, brace, bulge, col, tear, seed,
   }
 }
 
-function foreAftSail(items, cam, P, pts, boom, fill, col, tear, seed) {
+function foreAftSail(items, cam, P, pts, boom, fill, col, tear, seed, mark = null) {
   const bx = Math.cos(boom) * fill * 1.6;
   const bz = Math.sin(boom) * fill * 1.6;
   const cxp = pts.reduce((a, p) => a + p[0], 0) / pts.length;
@@ -800,6 +800,20 @@ function foreAftSail(items, cam, P, pts, boom, fill, col, tear, seed) {
   const cp = pts.map((p) => P(...p));
   for (let i = 0; i < cp.length; i++) polyItem(items, cam, [cp[i], cp[(i + 1) % cp.length], mid], sailShade(col, 0.7 - i * 0.25), 'rgba(80,60,40,0.18)');
   if (tear > 0.1) polyItem(items, cam, [mid, P(cxp + 0.7, cyp + 0.5, czp), P(cxp, cyp - 0.7, czp + 0.4)], 'rgba(20,14,10,0.8)');
+  if (mark && fill > 0) {
+    const ys = pts.map((p) => p[1]);
+    const r = (Math.max(...ys) - Math.min(...ys)) * 0.14;
+    const ring = (rad, k) => {
+      const out = [];
+      for (let a = 0; a < 10; a++) {
+        const t = (a / 10) * Math.PI * 2;
+        out.push(P(cxp + bx * k + Math.sin(boom) * Math.cos(t) * rad, cyp + Math.sin(t) * rad, czp + bz * k - Math.cos(boom) * Math.cos(t) * rad));
+      }
+      return out;
+    };
+    polyItem(items, cam, ring(r, 1.04), mark);
+    polyItem(items, cam, ring(r * 0.45, 1.06), '#2a1610');
+  }
 }
 
 function islandFaces(isl, cam, sky, v, items) {

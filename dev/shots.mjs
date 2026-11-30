@@ -55,7 +55,7 @@ async function fightForPrize({ coverShots = 0, limit = 200000 } = {}) {
       lastFire = 0;
       continue;
     }
-    if (t && !t.struck && !t.captured && t.dist < 175 && (t.portArc || t.starboardArc) && (s.reload.port <= 0 || s.reload.starboard <= 0)) {
+    if (t && !t.struck && !t.captured && t.dist < (coverShots ? 140 : 175) && (t.portArc || t.starboardArc) && (s.reload.port <= 0 || s.reload.starboard <= 0)) {
       await press('Digit1');
       lastFire = Date.now();
     } else if (t && (t.struck || t.state === 'FLEE' || t.dist > 175)) {

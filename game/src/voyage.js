@@ -497,7 +497,8 @@ export function describeMoment(v) {
     guns = { title: `${Math.round(dist(p.x, p.z, t.x, t.z))} YD · HIT ${odds}%`, lines: [odds ? `${side === 'port' ? 'Port' : 'Starboard'} guns bear on the ${t.cls.name}.` : 'Turn to bring a battery to bear.', `She mounts ${t.cls.guns * 2} guns, hull at ${Math.round((t.hull / t.maxHull) * 100)}%.`] };
   }
   const hold = Object.entries(p.cargo).filter(([, q]) => q > 0).map(([g, q]) => `${q} ${GOODS[g].name.toLowerCase()}`).slice(0, 2).join(', ');
-  const crew = { title: `${p.crew} HANDS · HOLD ${Math.round(clamp(p.cargoLoad, 0, 1.3) * 100)}%`, lines: [`Morale ${Math.round(v.morale)} · hold: ${hold || 'empty'}.`], portraits: true };
+  const load = clamp(p.cargoLoad, 0, 1.3);
+  const crew = { title: `${p.crew} HANDS · HOLD ${Math.round(load * 100)}% · −${Math.round(load * 32)}% SPEED`, lines: [`Morale ${Math.round(v.morale)} · hold: ${hold || 'empty'}.`], portraits: true };
   return [sail, guns, crew];
 }
 
