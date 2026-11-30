@@ -61,7 +61,8 @@ async function fightForPrize({ coverShots = 0, limit = 200000 } = {}) {
     } else if (t && (t.struck || t.state === 'FLEE' || t.dist > 175)) {
       await press('Digit3');
     } else if (t) {
-      await press(s.reload.port > 0 && s.reload.starboard > 0 ? 'Digit2' : 'Digit1');
+      // reloading under her guns: work up to windward; otherwise swing a loaded battery to bear
+      await press((s.reload.port > 0 && s.reload.starboard > 0) || s.exposed ? 'Digit2' : 'Digit1');
     }
     await sleep(120);
   }

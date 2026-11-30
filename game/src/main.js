@@ -260,6 +260,7 @@ window.__lanternwake = {
       time: v.time, outcome: v.outcome, hull: p.hull / p.maxHull, crew: p.crew, sail: p.sail, speed: p.speed, heading: p.heading,
       wind: v.wind.from, banners: v.banners.map((b) => b.text), boarding: !!v.boarding, balls: v.balls.length,
       lastHits: v.lastBroadside?.hits ?? 0, sinceFire: v.lastBroadside ? v.time - v.lastBroadside.t : 99, deckView: !!v.deckView,
+      exposed: !!(v.target && !v.target.struck && (inArc(v.target, 'port', p) || inArc(v.target, 'starboard', p))),
       reload: { ...p.reload },
       target: t ? { name: t.name, dist: dist(p.x, p.z, t.x, t.z), state: t.state, struck: t.struck, captured: t.captured, sunk: t.sunk, hull: t.hull / t.maxHull, portArc: inArc(p, 'port', t), starboardArc: inArc(p, 'starboard', t), odds: Math.max(hitChance(p, 'port', t, v), hitChance(p, 'starboard', t, v)) } : null,
     };

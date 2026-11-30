@@ -351,7 +351,11 @@ function handleEvents(v) {
   for (const ev of v.events) {
     const s = ev.ship;
     if (ev.type === 'struck' && s !== v.player) {
-      banner(v, 'SHE STRIKES HER COLOURS!', `${s.name} gives up · board her to claim the hold`, '#f6e7c1');
+      const head = ev.by === v.player && v.lastBroadside && v.time - v.lastBroadside.t < 3 ? v.banners.find((b) => b.text.startsWith('BROADSIDE!')) : null;
+      if (head) {
+        head.sub = `${s.name} strikes her colours · board her to claim the hold`;
+        head.t = Math.min(head.t, 0.3);
+      } else banner(v, 'SHE STRIKES HER COLOURS!', `${s.name} gives up · board her to claim the hold`, '#f6e7c1');
       logEvent(v, `${s.name} struck her colours`);
       shiftMorale(v.campaign.crew, 5);
       playBell(2);
