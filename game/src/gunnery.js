@@ -13,7 +13,6 @@ export const SHOT_TYPES = {
   grape: { name: 'GRAPESHOT', hull: 1, sails: 0.01, crew: 1.4 },
 };
 
-/** The water a battery can reach: its centre bearing, half width and range. */
 export function cannonArc(ship, side) {
   const sign = side === 'starboard' ? 1 : -1;
   return { center: ship.heading + sign * (Math.PI / 2), half: ARC_HALF * ship.mods.arc, range: ship.cls.gunRange * ship.mods.range };
@@ -26,7 +25,6 @@ export function inArc(ship, side, target) {
   return d <= arc.range && off <= arc.half + Math.atan2(target.cls.length * 0.4, Math.max(d, 1));
 }
 
-/** Odds that a ball strikes home: closer, broadside-on, steadier and better drilled means likelier. */
 export function hitChance(ship, side, target, v) {
   if (!target || target.sunk || !inArc(ship, side, target)) return 0;
   const arc = cannonArc(ship, side);
@@ -45,7 +43,6 @@ export function reloadTime(ship) {
   return 5.2 * ship.mods.reload * (0.7 + 0.3 * (ship.maxCrew / Math.max(8, ship.crew)) ** 0.5);
 }
 
-/** Fire one battery: guns ripple from bow to stern, each ball aimed with its own error. */
 export function fireBroadside(v, ship, side, target) {
   if (ship.reload[side] > 0 || ship.sunk || ship.struck) return false;
   const chance = target ? hitChance(ship, side, target, v) : 0;
@@ -99,7 +96,6 @@ export function fireBroadside(v, ship, side, target) {
   return true;
 }
 
-/** Move every ball; a ball that meets a hull or rigging strikes it, one that meets the sea splashes. */
 export function updateCannonballs(v, dt) {
   for (const b of v.balls) {
     if (b.delay > 0) {
@@ -200,7 +196,6 @@ export function sinkShip(v, s, by) {
   }
 }
 
-/** Grapples away: crews meet on deck. A struck ship gives up its hold; a fighting one must be overrun. */
 export function resolveBoarding(v, attacker, defender) {
   const pBoard = attacker === v.player ? attacker.mods.boarding * (0.65 + v.morale / 200) : 1;
   const dBoard = defender === v.player ? defender.mods.boarding * (0.65 + v.morale / 200) : 1;

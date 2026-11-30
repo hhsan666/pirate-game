@@ -24,7 +24,6 @@ export const GOODS = {
 
 const E = (cls, faction, temper, place, extra = {}) => ({ cls, faction, temper, place, ...extra });
 
-/** Fourteen contracts. objective: capture the marked ships, sink the hostiles, escape to the buoy, or survive the clock. */
 export const CONTRACTS = [
   { id: 'first-light', name: 'First Light Run', port: 'saltmarrow', x: 190, y: 430, stars: 1, reward: 140, objective: 'capture', weather: 'clear', wind: { from: 60, knots: 13 }, requires: [], brief: 'A Brinewick cutter runs salt past the Haven. Take her.', enemies: [E('cutter', 'brinewick', 'merchant', 'near', { target: true, cargo: { salt: 18, tea: 6 }, mods: { speed: 0.42 } })] },
   { id: 'salt-gullwick', name: 'Salt for Gullwick', port: 'gullwick', x: 250, y: 360, stars: 1, reward: 170, objective: 'escape', weather: 'clear', wind: { from: 120, knots: 15 }, requires: [], brief: 'Carry 20 casks of salt to the Gullwick buoy past a Tithe patrol.', cargo: { salt: 20 }, enemies: [E('cutter', 'tithe', 'warship', 'mid'), E('schooner', 'tithe', 'warship', 'horizon')] },
@@ -42,7 +41,6 @@ export const CONTRACTS = [
   { id: 'last-lantern', name: 'The Last Lantern', port: 'bastion', x: 668, y: 384, stars: 5, reward: 2000, objective: 'sink', weather: 'storm', wind: { from: 290, knots: 24, shifts: [{ at: 40, byDeg: -60 }] }, requires: ['red-sail-duel', 'gilded-armada'], brief: "Admiral Quillon's frigate in a gale. End the Tithe.", enemies: [E('frigate', 'tithe', 'warship', 'near', { name: 'Admiral Quillon' }), E('frigate', 'tithe', 'warship', 'mid'), E('brig', 'tithe', 'warship', 'horizon')] },
 ];
 
-/** Twenty-four shipyard upgrades in four yards. effect keys map onto ship.mods or campaign perks. */
 export const UPGRADES = [
   { id: 'copper', yard: 'Hull', name: 'Copper Sheathing', cost: 180, effect: { speed: 0.08 }, text: '+8% speed' },
   { id: 'oak', yard: 'Hull', name: 'Oak Ribs', cost: 160, effect: { hull: 0.15 }, text: '+15% hull' },
@@ -98,7 +96,6 @@ export function contractState(c, campaign) {
   return c.requires.every((r) => campaign.done[r]) ? 'open' : 'locked';
 }
 
-/** Sum the effects of owned upgrades into multipliers for the ship. */
 export function upgradeMods(campaign) {
   const m = { speed: 1, turn: 1, hull: 1, reload: 1, accuracy: 1, range: 1, arc: 1, damage: 1, boarding: 1, loot: 1, hold: 1, hands: 0, morale: 0, repair: 0 };
   const flags = {};
@@ -132,7 +129,6 @@ export function saveCampaign(c) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(c));
   } catch {
-    // private windows refuse storage: the voyage goes on unsaved
   }
 }
 

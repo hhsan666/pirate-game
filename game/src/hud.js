@@ -68,7 +68,6 @@ export function outlined(ctx, s, x, y, size, color, align = 'center') {
   ctx.fillText(s, x, y);
 }
 
-/** Every instrument, drawn over the sea view; in deck view (H) only a thin strip and three cards explaining the moment. */
 export function drawVoyageHud(ctx, cam, v) {
   if (v.deckView) return drawDeckView(ctx, cam, v);
   const shipBox = playerScreenBox(cam, v.player);
@@ -84,7 +83,6 @@ export function drawVoyageHud(ctx, cam, v) {
   if (v.boarding) drawBoarding(ctx, v);
 }
 
-/** Deck view: the scene fills the screen; a thin strip on top and three cards below say what is happening. */
 function drawDeckView(ctx, cam, v) {
   const box = playerScreenBox(cam, v.player);
   drawSailTags(ctx, cam, v, box, 14, 1010);
@@ -164,7 +162,8 @@ const overShip = (cam, x, y, w, h) => (cam.playerParts ?? []).some((b) => overla
 
 function drawSailTags(ctx, cam, v, box, left = 230, right = 800) {
   const p = v.player;
-  for (const s of v.ships) {
+  const placed = [];
+  for (const s of [...v.ships].sort((a, b) => (a === v.target ? -1 : b === v.target ? 1 : 0))) {
     if (s === p || s.sunk || s.captured) continue;
     const d = dist(p.x, p.z, s.x, s.z);
     if (d > visibleRange(v)) continue;
@@ -177,7 +176,6 @@ function drawSailTags(ctx, cam, v, box, left = 230, right = 800) {
     const sub = `“${s.name}” · ${s.cls.name} · ${Math.round(d)} yd`;
     ctx.font = 'bold 12px Georgia, serif';
     const w = Math.max(ctx.measureText(label).width, ctx.measureText(sub).width) + 14;
-    // above the sail if that is clear of your ship, else beside it, else above your mastheads
     const spots = [[q.x - w / 2, q.y - 40], [q.x + 16, q.y - 34], [q.x - w - 16, q.y - 34], [q.x + 60, q.y - 80], [q.x - w / 2, q.y - 100], [q.x + 110, q.y + 10], [right - w, q.y - 60], [q.x - w / 2, (box ? box.y0 : q.y) - 40]];
     let x = 0;
     let y = 0;
@@ -186,12 +184,14 @@ function drawSailTags(ctx, cam, v, box, left = 230, right = 800) {
       x = clamp(sx, left - 4, right + 6 - w);
       y = clamp(sy, 48, 520);
       const underBanner = v.banners.length > 0 && y < 112;
-      if (!overShip(cam, x, y, w, 34) && !underBanner) {
+      const onTag = placed.some((r) => x < r.x + r.w + 6 && x + w + 6 > r.x && y < r.y + 40 && y + 40 > r.y);
+      if (!overShip(cam, x, y, w, 34) && !underBanner && !onTag) {
         found = true;
         break;
       }
     }
     if (!found) continue;
+    placed.push({ x, y, w });
     ctx.fillStyle = isTarget ? 'rgba(130,18,14,0.92)' : 'rgba(30,20,12,0.85)';
     ctx.fillRect(x, y, w, 32);
     ctx.strokeStyle = isTarget ? '#ffb199' : 'rgba(246,226,179,0.85)';
@@ -252,7 +252,6 @@ function drawWindGauge(ctx, v, x, y) {
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.5;
   ctx.stroke();
-  // point-of-sail sectors around the hull, fixed to the ship
   const sectors = [[0, 32, 'rgba(180,40,30,0.35)'], [32, 66, 'rgba(230,170,60,0.35)'], [66, 152, 'rgba(60,150,80,0.35)'], [152, 180, 'rgba(230,190,80,0.3)']];
   for (const sgn of [-1, 1]) {
     for (const [a0, a1, col] of sectors) {
@@ -274,7 +273,6 @@ function drawWindGauge(ctx, v, x, y) {
     ctx.stroke();
   }
   text(ctx, 'N', cx, cy - r + 19, 11, INK, 'center');
-  // wind arrow blowing in from its quarter
   const wx = Math.sin(v.wind.from);
   const wy = -Math.cos(v.wind.from);
   ctx.strokeStyle = '#1f6f8b';
@@ -289,7 +287,6 @@ function drawWindGauge(ctx, v, x, y) {
   ctx.lineTo(cx + wx * 20 - wy * 6, cy + wy * 20 + wx * 6);
   ctx.lineTo(cx + wx * 20 + wy * 6, cy + wy * 20 - wx * 6);
   ctx.fill();
-  // the ship's heading
   const hx = Math.sin(p.heading);
   const hy = -Math.cos(p.heading);
   ctx.fillStyle = EMBER;
@@ -571,7 +568,6 @@ function drawBoarding(ctx, v) {
   bar(ctx, 292, 526, 440, 8, b.t / 2.4, GOLD);
 }
 
-/** Paused at sea: resume or give up the contract. */
 export function drawPause(ctx) {
   ctx.fillStyle = 'rgba(10,6,2,0.6)';
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);

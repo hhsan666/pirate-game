@@ -15,7 +15,6 @@ export function createCrew() {
   return { officers: OFFICERS.map((o) => ({ ...o, morale: 72, wound: 0 })), hands: 40 };
 }
 
-/** How the officers on their feet change the ship: wounded officers give half, downed ones nothing. */
 export function crewModifiers(crew) {
   const fit = (id) => {
     const o = crew.officers.find((x) => x.id === id);
@@ -43,7 +42,6 @@ export function moraleWord(m) {
   return m >= 80 ? 'ROARING' : m >= 60 ? 'STEADY' : m >= 40 ? 'UNEASY' : m >= 20 ? 'GRUMBLING' : 'MUTINOUS';
 }
 
-/** A painted portrait: the face, hair and hat of one officer, drawn with canvas paths. */
 export function drawPortrait(ctx, x, y, s, o, dim = false) {
   ctx.save();
   ctx.translate(x, y);
@@ -56,7 +54,6 @@ export function drawPortrait(ctx, x, y, s, o, dim = false) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, s, s);
   const u = s / 48;
-  // coat and collar
   ctx.fillStyle = o.coat;
   ctx.beginPath();
   ctx.ellipse(24 * u, 52 * u, 22 * u, 15 * u, 0, 0, Math.PI * 2);
@@ -67,13 +64,11 @@ export function drawPortrait(ctx, x, y, s, o, dim = false) {
   ctx.lineTo(24 * u, 46 * u);
   ctx.lineTo(30 * u, 38 * u);
   ctx.fill();
-  // neck and face
   ctx.fillStyle = o.skin;
   ctx.fillRect(20 * u, 31 * u, 8 * u, 8 * u);
   ctx.beginPath();
   ctx.ellipse(24 * u, 24 * u, 10 * u, 12 * u, 0, 0, Math.PI * 2);
   ctx.fill();
-  // hair behind the ears
   ctx.fillStyle = o.hair;
   if (o.hat !== 'wrap' && o.hat !== 'scarf') {
     ctx.beginPath();
@@ -82,7 +77,6 @@ export function drawPortrait(ctx, x, y, s, o, dim = false) {
     ctx.fillRect(13 * u, 16 * u, 3 * u, 10 * u);
     ctx.fillRect(32 * u, 16 * u, 3 * u, 10 * u);
   }
-  // eyes, brows, nose, mouth
   ctx.fillStyle = '#1b1411';
   ctx.fillRect(19 * u, 23 * u, 2.4 * u, 2.4 * u);
   ctx.fillRect(27 * u, 23 * u, 2.4 * u, 2.4 * u);
@@ -99,7 +93,6 @@ export function drawPortrait(ctx, x, y, s, o, dim = false) {
   ctx.moveTo(20.5 * u, 31.5 * u);
   ctx.quadraticCurveTo(24 * u, 33.5 * u, 27.5 * u, 31.5 * u);
   ctx.stroke();
-  // distinguishing marks
   if (o.mark === 'beard') {
     ctx.fillStyle = o.hair;
     ctx.beginPath();
@@ -134,7 +127,6 @@ export function drawPortrait(ctx, x, y, s, o, dim = false) {
     ctx.arc(14 * u, 29 * u, 2 * u, 0, Math.PI * 2);
     ctx.stroke();
   }
-  // headgear
   if (o.hat === 'tricorn') {
     ctx.fillStyle = '#1e1a1c';
     ctx.beginPath();

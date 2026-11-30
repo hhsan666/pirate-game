@@ -27,13 +27,11 @@ function orient(cam) {
   cam.rz = -Math.sin(cam.yaw);
 }
 
-/** Battle view: behind your ship, looking at the target, so your hull fills the foreground. */
 export function aimCamera(cam, v, dt) {
   const p = v.player;
   const t = v.target;
   const battle = v.camMode === 'battle' && t && !t.captured && dist(p.x, p.z, t.x, t.z) < 900;
-  // The target sits right of centre, clear of your hull; your ship stands large in the foreground.
-  const yaw = battle ? bearing(p.x, p.z, t.x, t.z) - 0.36 : p.heading;
+  const yaw = battle ? bearing(p.x, p.z, t.x, t.z) - 0.46 : p.heading;
   const back = battle ? 23 + p.cls.length * 0.62 : 30 + p.cls.length * 0.7;
   const side = battle ? 3 + p.cls.length * 0.05 : 0;
   const height = battle ? 11.5 + p.cls.length * 0.1 : 14 + p.cls.length * 0.2;
@@ -68,7 +66,6 @@ const toCam = (cam, x, y, z) => {
   return [dx * cam.rx + dz * cam.rz, y - cam.y, dx * cam.fx + dz * cam.fz];
 };
 
-/** World point to stage pixels, or null when it lies behind the lens. */
 export function project(cam, x, y, z) {
   const c = toCam(cam, x, y, z);
   if (c[2] < 1) return null;
@@ -112,7 +109,6 @@ function segment(ctx, cam, a, b) {
 
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
-/** Draw the whole scene for one frame. */
 export function renderSea(ctx, cam, v, opts = {}) {
   const sky = SKIES[v.weather] ?? SKIES.clear;
   drawSky(ctx, cam, sky, v.time, v.weather);
@@ -137,7 +133,27 @@ export function renderSea(ctx, cam, v, opts = {}) {
   effectItems(cam, v, items);
   items.sort((a, b) => b.d - a.d);
   for (const it of items) it.draw(ctx);
+  drawArcLabels(ctx, cam);
   drawWeather(ctx, cam, sky, v);
+}
+
+function drawArcLabels(ctx, cam) {
+  for (const l of cam.arcLabels ?? []) {
+    ctx.font = `bold ${l.size}px Georgia, serif`;
+    const w = ctx.measureText(l.str).width + 12;
+    for (const [wx, wz] of l.along ?? [[l.wx, l.wz]]) {
+      const q = project(cam, wx, 0, wz);
+      if (!q || q.y < cam.hy + 6 || q.y > STAGE_H - 116 || q.x < 30 + w / 2 || q.x > STAGE_W - 30 - w / 2) continue;
+      const box = { x0: q.x - w / 2, x1: q.x + w / 2, y0: q.y - l.size - 2, y1: q.y + 6 };
+      if ((cam.playerParts ?? []).some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;
+      ctx.fillStyle = 'rgba(14,10,6,0.78)';
+      ctx.fillRect(box.x0, box.y0, w, l.size + 8);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = l.col;
+      ctx.fillText(l.str, q.x, q.y + 1);
+      break;
+    }
+  }
 }
 
 function drawSky(ctx, cam, sky, t, weather) {
@@ -167,7 +183,6 @@ function drawSky(ctx, cam, sky, t, weather) {
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     for (let i = 0; i < 90; i++) ctx.fillRect(hash2(i, 1) * STAGE_W, hash2(i, 2) * cam.hy * 0.9, 1.4, 1.4);
   }
-  // cloud banks fixed to the compass, drawn where they stand against the camera
   for (let i = 0; i < 14; i++) {
     const az = hash2(i, 11) * Math.PI * 2;
     const rel = angleDiff(az, cam.yaw);
@@ -188,7 +203,6 @@ function drawSky(ctx, cam, sky, t, weather) {
       ctx.fill();
     }
   }
-  // far land on the horizon
   ctx.fillStyle = weather === 'dusk' ? 'rgba(80,50,90,0.55)' : weather === 'night' ? 'rgba(10,16,30,0.8)' : 'rgba(70,100,115,0.35)';
   for (let i = 0; i < 6; i++) {
     const az = hash2(i, 21) * Math.PI * 2;
@@ -212,7 +226,6 @@ function drawWater(ctx, cam, sky, t) {
   g.addColorStop(1, mixHex(sky.sea1, '#000000', 0.35));
   ctx.fillStyle = g;
   ctx.fillRect(0, cam.hy, STAGE_W, STAGE_H - cam.hy);
-  // sun glitter path
   if (sky.sun) {
     const rel = angleDiff(sky.sunAz, cam.yaw);
     if (Math.abs(rel) < 1.1) {
@@ -237,8 +250,6 @@ function mixHex(a, b, t) {
   return `rgb(${pa.map((x, i) => Math.round(lerp(x, pb[i], t))).join(',')})`;
 }
 
-/** Ink on the water: a bold chart grid with latitude and longitude, compass roses with rhumb lines,
- * sounding rings and depth figures around reefs, your plotted course, and the cartographer's wave marks. */
 function drawChartInk(ctx, cam, sky, v) {
   const ink = sky.ink;
   const span = 1300;
@@ -272,9 +283,8 @@ function drawChartInk(ctx, cam, sky, v) {
       figure(`${(12 + gz / 600).toFixed(1)}°N ${(61 - gx / 600).toFixed(1)}°W`, p.x, p.y - 4, clamp(4200 / p.d, 12, 24));
     }
   }
-  // compass roses every 700 yards of chart, with rhumb lines out across the sea
-  const roseX = Math.round((cam.x + cam.fx * 140) / 300) * 300;
-  const roseZ = Math.round((cam.z + cam.fz * 140) / 300) * 300;
+  const roseX = cam.x + cam.fx * 34 - cam.rx * 21;
+  const roseZ = cam.z + cam.fz * 34 - cam.rz * 21;
   ctx.strokeStyle = rgba(ink, 0.24);
   ctx.lineWidth = 1.6;
   ctx.beginPath();
@@ -285,7 +295,7 @@ function drawChartInk(ctx, cam, sky, v) {
   ctx.stroke();
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2;
-    const long = k % 4 === 0 ? 130 : k % 2 === 0 ? 85 : 55;
+    const long = (k % 4 === 0 ? 130 : k % 2 === 0 ? 85 : 55) * 0.1;
     const tri = [toCam(cam, roseX, 0, roseZ), toCam(cam, roseX + Math.sin(a - 0.13) * long * 0.3, 0, roseZ + Math.cos(a - 0.13) * long * 0.3), toCam(cam, roseX + Math.sin(a) * long, 0, roseZ + Math.cos(a) * long), toCam(cam, roseX + Math.sin(a + 0.13) * long * 0.3, 0, roseZ + Math.cos(a + 0.13) * long * 0.3)];
     if (pathPoly(ctx, cam, tri)) {
       ctx.fillStyle = k === 0 ? 'rgba(200,60,40,0.75)' : rgba(ink, k % 2 ? 0.3 : 0.6);
@@ -295,11 +305,12 @@ function drawChartInk(ctx, cam, sky, v) {
       ctx.stroke();
     }
   }
-  ringOnWater(ctx, cam, roseX, roseZ, 140, rgba(ink, 0.6), 3.5, null);
-  ringOnWater(ctx, cam, roseX, roseZ, 152, rgba(ink, 0.35), 1.6, null);
-  const north = project(cam, roseX, 0, roseZ + 168);
-  if (north && north.y > cam.hy + 4) figure('N', north.x, north.y, clamp(5200 / north.d, 12, 30));
-  // soundings: dashed rings and depth figures around every island
+  ringOnWater(ctx, cam, roseX, roseZ, 14, rgba(ink, 0.75), 3.5, null);
+  ringOnWater(ctx, cam, roseX, roseZ, 15.4, rgba(ink, 0.45), 1.8, null);
+  for (const [lbl, a] of [['N', 0], ['E', Math.PI / 2], ['S', Math.PI], ['W', -Math.PI / 2]]) {
+    const q = project(cam, roseX + Math.sin(a) * 17.5, 0, roseZ + Math.cos(a) * 17.5);
+    if (q && q.y > cam.hy + 4) figure(lbl, q.x, q.y + 6, lbl === 'N' ? 22 : 16);
+  }
   for (const isl of v.islands) {
     if (dist(isl.x, isl.z, cam.x, cam.z) > 1800) continue;
     ringOnWater(ctx, cam, isl.x, isl.z, isl.r + 22, rgba(ink, 0.6), 2.6, [10, 7]);
@@ -312,7 +323,6 @@ function drawChartInk(ctx, cam, sky, v) {
       figure(String(2 + Math.floor(hash2(isl.seed, k + 3) * 11)), p.x, p.y, clamp(3000 / p.d, 11, 22));
     }
   }
-  // your plotted course: a bold dashed rhumb line ahead of the bow
   const p0 = v.player;
   if (p0 && !p0.sunk) {
     const a = toCam(cam, p0.x + Math.sin(p0.heading) * p0.cls.length * 0.7, 0, p0.z + Math.cos(p0.heading) * p0.cls.length * 0.7);
@@ -327,7 +337,6 @@ function drawChartInk(ctx, cam, sky, v) {
     const tip = project(cam, p0.x + Math.sin(p0.heading) * 300, 0, p0.z + Math.cos(p0.heading) * 300);
     if (tip && tip.y > cam.hy + 4 && tip.y < STAGE_H - 120) figure(`COURSE ${Math.round(((p0.heading * 180) / Math.PI + 360) % 360)}°`, tip.x, tip.y - 4, clamp(4000 / tip.d, 11, 18));
   }
-  // the sea's own texture: lit crests, dark troughs and whitecaps, thicker as the wind rises
   const storm = v.weather === 'storm';
   const windy = clamp(v.wind.knots / 30, 0.3, 1);
   const cell = storm ? 22 : 28;
@@ -343,15 +352,18 @@ function drawChartInk(ctx, cam, sky, v) {
       const wx = (bx + i) * cell + h * cell;
       const wz = (bz + j) * cell + hash2(bx + i, bz + j, 6) * cell;
       const c = toCam(cam, wx, 0, wz);
-      if (c[2] < 6 || c[2] > 520) continue;
+      if (c[2] < 16 || c[2] > 520) continue;
       const sx = cam.cx + (cam.f * c[0]) / c[2];
       const sy = cam.hy + (cam.f * cam.y) / c[2] + Math.sin(v.time * 1.6 + h * 30) * 1.5;
-      const w = (cam.f * (storm ? 4.6 : 3.2)) / c[2];
+      const w = Math.min(46, (cam.f * (storm ? 4.6 : 3.2)) / c[2]);
       crests.moveTo(sx - w, sy);
       crests.quadraticCurveTo(sx - w * 0.4, sy - w * 0.5, sx + w * 0.2, sy - w * 0.1);
       troughs.moveTo(sx - w * 0.6, sy + w * 0.25);
       troughs.quadraticCurveTo(sx, sy + w * 0.45, sx + w * 0.9, sy + w * 0.2);
-      if (h < 0.1 * windy + (storm ? 0.12 : 0)) caps.ellipse(sx - w * 0.3, sy - w * 0.25, w * 0.45, w * 0.12, 0, 0, Math.PI * 2);
+      if (h < 0.1 * windy + (storm ? 0.12 : 0)) {
+        caps.moveTo(sx - w * 0.3 + w * 0.45, sy - w * 0.25);
+        caps.ellipse(sx - w * 0.3, sy - w * 0.25, w * 0.45, w * 0.12, 0, 0, Math.PI * 2);
+      }
     }
   }
   ctx.lineWidth = storm ? 2.4 : 2;
@@ -361,7 +373,6 @@ function drawChartInk(ctx, cam, sky, v) {
   ctx.stroke(crests);
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   ctx.fill(caps);
-  // haze softens the far ink into the horizon
   const hz = ctx.createLinearGradient(0, cam.hy, 0, cam.hy + 60);
   hz.addColorStop(0, sky.haze + '0.9)');
   hz.addColorStop(1, sky.haze + '0)');
@@ -420,7 +431,7 @@ function drawWakes(ctx, cam, v) {
         const oz = -Math.sin(s.heading) * spread * side;
         const pa = project(cam, a.x + ox, 0, a.z + oz);
         const pb = project(cam, b.x + ox * 0.9, 0, b.z + oz * 0.9);
-        if (!pa || !pb) continue;
+        if (!pa || !pb || pa.d < 9 || pb.d < 9) continue;
         ctx.globalAlpha = life * 0.85;
         ctx.lineWidth = clamp(420 / pb.d, 1, 9);
         ctx.beginPath();
@@ -433,22 +444,11 @@ function drawWakes(ctx, cam, v) {
   ctx.globalAlpha = 1;
 }
 
-/** The cannon arcs, painted on the water: your two batteries as gold fans with yard marks and labels,
- * the target's batteries in crimson, labelled as hers. */
 function drawCannonArcs(ctx, cam, v) {
   const p = v.player;
   const t = v.target && !v.target.sunk && !v.target.struck && !v.target.captured ? v.target : null;
-  const label = (str, wx, wz, col, size) => {
-    const q = project(cam, wx, 0, wz);
-    if (!q || q.y < cam.hy + 6 || q.y > STAGE_H - 116 || q.x < 30 || q.x > STAGE_W - 30) return;
-    ctx.font = `bold ${size}px Georgia, serif`;
-    ctx.textAlign = 'center';
-    const w = ctx.measureText(str).width + 12;
-    ctx.fillStyle = 'rgba(14,10,6,0.72)';
-    ctx.fillRect(q.x - w / 2, q.y - size - 2, w, size + 8);
-    ctx.fillStyle = col;
-    ctx.fillText(str, q.x, q.y + 1);
-  };
+  cam.arcLabels = [];
+  const label = (str, wx, wz, col, size, along = null) => cam.arcLabels.push({ str, wx, wz, col, size, along });
   const fan = (s, side, mine) => {
     const arc = cannonArc(s, side);
     const ready = s.reload[side] <= 0;
@@ -465,7 +465,6 @@ function drawCannonArcs(ctx, cam, v) {
     ctx.setLineDash(mine ? [] : [12, 8]);
     ctx.stroke();
     ctx.setLineDash([]);
-    // yard marks across the fan
     for (const f of [1 / 3, 2 / 3]) {
       ctx.strokeStyle = mine ? 'rgba(255,226,150,0.85)' : 'rgba(205,40,90,0.7)';
       ctx.lineWidth = 2;
@@ -479,11 +478,10 @@ function drawCannonArcs(ctx, cam, v) {
       if (mine) label(`${Math.round(arc.range * f)} yd`, s.x + Math.sin(arc.center + arc.half * 0.82) * arc.range * f, s.z + Math.cos(arc.center + arc.half * 0.82) * arc.range * f, '#ffe2a6', 12);
     }
     const name = mine ? `${side === 'port' ? 'PORT' : 'STARBOARD'} ARC · ${Math.round(arc.range)} yd${ready ? '' : ` · ${s.reload[side].toFixed(1)}s`}` : `HER GUNS · ${Math.round(arc.range)} yd`;
-    const at = mine ? 0.55 : 0.8;
-    label(name, s.x + Math.sin(arc.center) * arc.range * at, s.z + Math.cos(arc.center) * arc.range * at, mine ? '#ffd27a' : '#ff8fb0', mine ? 16 : 13);
+    const spots = (mine ? [0.55, 0.75, 0.9, 0.4] : [0.8, 0.6]).map((f) => [s.x + Math.sin(arc.center) * arc.range * f, s.z + Math.cos(arc.center) * arc.range * f]);
+    label(name, spots[0][0], spots[0][1], mine ? '#ffd27a' : '#ff8fb0', mine ? 16 : 13, spots);
   };
   if (t) for (const side of ['port', 'starboard']) fan(t, side, false);
-  // With a target, paint the battery that faces her; a fan reaching back past the camera only clutters the view.
   const facing = t ? (angleDiff(bearing(p.x, p.z, t.x, t.z), p.heading) >= 0 ? 'starboard' : 'port') : null;
   for (const side of ['port', 'starboard']) {
     if (facing && side !== facing) continue;
@@ -512,7 +510,6 @@ function shade(hex, k) {
   return `rgb(${r},${g},${b})`;
 }
 
-// While your ship is drawn, the screen boxes of its parts are kept so labels can stay off it.
 let silhouette = null;
 
 function polyItem(items, cam, pts, fill, stroke, lw = 1) {
@@ -522,11 +519,11 @@ function polyItem(items, cam, pts, fill, stroke, lw = 1) {
   for (const p of pts) d += p[2];
   d /= pts.length;
   const scr = c.map((p) => [cam.cx + (cam.f * p[0]) / p[2], cam.hy - (cam.f * p[1]) / p[2]]);
-  if (silhouette) {
-    const xs = scr.map((q) => q[0]);
-    const ys = scr.map((q) => q[1]);
-    silhouette.push({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
-  }
+  const xs = scr.map((q) => q[0]);
+  const ys = scr.map((q) => q[1]);
+  const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  if (box.x1 - box.x0 > 3000 || box.y1 - box.y0 > 3000) return; // a face grazing the lens, not a thing to see
+  if (silhouette) silhouette.push(box);
   items.push({
     d,
     draw(ctx) {
@@ -567,7 +564,6 @@ function lineItem(items, cam, a, b, color, worldWidth) {
 
 const LIGHT = [0.45, 0.75, -0.35];
 
-/** A ship as painted polygons: hull sides with a gun strake and ports, deck, masts, yards, billowing sails and flag. */
 export function shipFaces(s, cam, v, sky, items) {
   const c = s.cls;
   const L = c.length;
@@ -642,7 +638,6 @@ export function shipFaces(s, cam, v, sky, items) {
   for (let i = 0; i < N; i++) deckPts.push(P(st[i].w * 0.97, st[i].d - 0.25, st[i].z));
   for (let i = N - 1; i >= 0; i--) deckPts.push(P(-st[i].w * 0.97, st[i].d - 0.25, st[i].z));
   polyItem(items, cam, deckPts, v.weather === 'night' ? '#3a2c1e' : '#9a7448', 'rgba(40,25,10,0.5)');
-  // rig
   const windRel = wrapAngle(v.wind.from - s.heading);
   const power = s.struck || s.captured || s.sunk ? 0 : [0, 0.62, 1][s.sail];
   const brace = Math.sign(windRel) * clamp((Math.PI - Math.abs(windRel)) * 0.42, 0, 0.72);
@@ -699,7 +694,6 @@ export function shipFaces(s, cam, v, sky, items) {
     lineItem(items, cam, P(0, st[N - 1].d, L / 2), P(...tip), '#3b2a1c', 0.3);
     if (power > 0) foreAftSail(items, cam, P, [tip, [0, fm.h * 0.86, mz], [Math.sin(boom) * 1.8, c.freeboard + 2, mz + 3]], boom * 0.6, fill, sail, tear, s.id + 40);
   }
-  // pennant streaming downwind, or the white flag of a struck ship
   const top = c.masts.reduce((a, m) => (m.h > a.h ? m : a), c.masts[0]);
   const tz = (top.at - 0.5) * L;
   const flagCol = s.struck || s.captured ? '#f4f1e8' : s.side.flag;
@@ -779,7 +773,7 @@ function foreAftSail(items, cam, P, pts, boom, fill, col, tear, seed) {
 
 function islandFaces(isl, cam, sky, v, items) {
   const d = dist(isl.x, isl.z, cam.x, cam.z);
-  if (d > 2600) return;
+  if (d > 2600 || d < isl.r * 1.2 + 30) return;
   const n = 18;
   const shore = [];
   const top = [];
@@ -960,7 +954,6 @@ function drawWeather(ctx, cam, sky, v) {
   }
 }
 
-/** A single ship on a little patch of sea, for cards on the chart and in the shipyard. */
 export function drawShipCard(ctx, x, y, w, h, clsKey, factionKey, classes, factions, t = 0, weather = 'clear') {
   ctx.save();
   ctx.beginPath();

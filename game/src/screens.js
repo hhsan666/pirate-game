@@ -21,7 +21,6 @@ function parchment(ctx) {
   for (let i = 0; i < 260; i++) ctx.fillRect(hash2(i, 3) * STAGE_W, hash2(i, 4) * STAGE_H, 2 + hash2(i, 5) * 6, 1);
 }
 
-/** Title: the name over the living sea, the scale of the game, and how to begin. */
 export function drawTitle(ctx, hasSave, t) {
   const g = ctx.createLinearGradient(0, 0, 0, STAGE_H);
   g.addColorStop(0, 'rgba(10,8,20,0.55)');
@@ -48,10 +47,8 @@ export function drawTitle(ctx, hasSave, t) {
   text(ctx, 'A/D helm · W/S sails · Q/E broadsides · 1 2 3 orders · Tab target · mouse on the chart', 512, 616, 13, '#e6d3ab', 'center', 'normal');
 }
 
-/** The campaign chart: ports, contracts linked by routes, the selected contract and the progress of the campaign. */
 export function drawChart(ctx, c, ui, t) {
   parchment(ctx);
-  // sea wash and ink grid
   ctx.fillStyle = 'rgba(70,130,140,0.18)';
   ctx.fillRect(16, 52, 680, 500);
   ctx.strokeStyle = 'rgba(42,28,16,0.18)';
@@ -69,7 +66,6 @@ export function drawChart(ctx, c, ui, t) {
     ctx.stroke();
   }
   for (let k = 0; k < 10; k++) text(ctx, `${(61 - k * 0.5).toFixed(1)}°W`, 20 + k * 68, 548, 9, 'rgba(42,28,16,0.55)', 'left', 'italic');
-  // rhumb lines from the rose
   ctx.strokeStyle = 'rgba(42,28,16,0.12)';
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2;
@@ -79,7 +75,6 @@ export function drawChart(ctx, c, ui, t) {
     ctx.stroke();
   }
   compassRose(ctx, 110, 150, 52);
-  // islands of the shoals
   for (let i = 0; i < 22; i++) {
     const x = 40 + hash2(i, 61) * 640;
     const y = 70 + hash2(i, 62) * 460;
@@ -87,7 +82,6 @@ export function drawChart(ctx, c, ui, t) {
     islet(ctx, x, y, r, i);
   }
   for (const p of PORTS) islet(ctx, p.x, p.y, 26, p.x);
-  // routes
   ctx.setLineDash([6, 5]);
   ctx.lineWidth = 2;
   for (const k of CONTRACTS) {
@@ -111,7 +105,6 @@ export function drawChart(ctx, c, ui, t) {
     text(ctx, p.name, p.x, p.y + 38, 12, INK, 'center');
     text(ctx, p.kind, p.x, p.y + 50, 9, '#6b4a24', 'center', 'italic');
   }
-  // contract markers
   CONTRACTS.forEach((k, i) => {
     const st = contractState(k, c);
     const sel = ui.selected === k.id;
@@ -131,7 +124,6 @@ export function drawChart(ctx, c, ui, t) {
     }
     text(ctx, st === 'done' ? '✓' : String(i + 1), k.x, k.y + 5, 13, '#fff3d6', 'center');
   });
-  // cartouche
   ctx.fillStyle = 'rgba(244,230,196,0.92)';
   ctx.fillRect(420, 60, 268, 48);
   ctx.strokeStyle = '#6b4a24';
@@ -260,7 +252,6 @@ function drawProgress(ctx, c) {
   text(ctx, `THE SHOALS: ${SCALE.contracts} CONTRACTS · ${SCALE.ports} PORTS · ${SCALE.upgrades} UPGRADES · ${SCALE.classes} SHIP CLASSES · ${SCALE.goods} GOODS`, STAGE_W - 14, y + 70, 11, GOLD, 'right');
 }
 
-/** Port: the shipyard's twenty-four upgrades and three hulls, and the market's eight goods. */
 export function drawPort(ctx, c, ui, input, t, onBuy) {
   parchment(ctx);
   const port = PORTS.find((p) => p.id === (CONTRACTS.find((k) => k.id === ui.selected)?.port ?? 'saltmarrow'));
@@ -337,7 +328,6 @@ function drawMarket(ctx, c, port, input, onBuy) {
   return null;
 }
 
-/** Results: the headline with the numbers, hull and crew over time, the replay or the cause of defeat, and the next choice. */
 export function drawResults(ctx, r, c, input, t, offers, onPick) {
   parchment(ctx);
   ctx.fillStyle = r.win ? '#3b2412' : '#4a1410';
@@ -350,10 +340,8 @@ export function drawResults(ctx, r, c, input, t, offers, onPick) {
   text(ctx, line, 32, 98, 18, '#fbe9c4');
   text(ctx, r.contract.name.toUpperCase(), STAGE_W - 24, 40, 16, '#d9b77a', 'right');
   text(ctx, `${Math.floor(r.secs / 60)}m ${r.secs % 60}s at sea`, STAGE_W - 24, 62, 13, '#d9b77a', 'right', 'normal');
-  // graph
   panel(ctx, 16, 124, 420, 250, 'HULL, CREW AND ENEMY HULL OVER THE FIGHT');
   graph(ctx, r.samples, 30, 156, 392, 190);
-  // ledger
   panel(ctx, 448, 124, 260, 250, 'THE LEDGER');
   const acc = r.stats.shots ? Math.round((r.stats.hits / r.stats.shots) * 100) : 0;
   const rows = [
@@ -375,7 +363,6 @@ export function drawResults(ctx, r, c, input, t, offers, onPick) {
     text(ctx, `vs last voyage (${r.diff.prevName}):`, 460, 340, 10, '#6b4a24', 'left', 'italic');
     text(ctx, `haul ${arrow(r.diff.loot, true)} · damage ${arrow(r.diff.damage, false)}%`, 460, 356, 11, r.diff.loot >= 0 ? '#245a32' : '#a3261c');
   } else text(ctx, 'First voyage of the log', 460, 350, 11, '#6b4a24', 'left', 'italic');
-  // replay or cause of defeat
   if (!r.win && r.defeat) {
     panel(ctx, 720, 124, 288, 250, 'WHY THE FIGHT WAS LOST');
     ctx.fillStyle = '#a3261c';
@@ -387,7 +374,6 @@ export function drawResults(ctx, r, c, input, t, offers, onPick) {
     panel(ctx, 720, 124, 288, 250, r.replay ? `REPLAY · ${r.replay.label}` : 'REPLAY');
     replay(ctx, r.replay, 726, 148, 276, 220, t);
   }
-  // next choice
   panel(ctx, 16, 386, 992, 192, 'NEXT VOYAGE: CHOOSE ONE REFIT AT HALF PRICE (1 / 2 / 3), OR ENTER FOR THE CHART');
   offers.forEach((u, i) => {
     const x = 32 + i * 250;

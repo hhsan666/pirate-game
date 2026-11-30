@@ -3,7 +3,6 @@
 
 export const TAU = Math.PI * 2;
 
-/** A seeded generator (mulberry32): the same seed always sails the same sea. */
 export function makeRng(seed) {
   let s = seed >>> 0;
   const next = () => {
@@ -22,14 +21,12 @@ export function makeRng(seed) {
   };
 }
 
-/** Stable hash of two integers to [0, 1): scenery that never flickers. */
 export function hash2(x, y, seed = 0) {
   let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 362437);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** Smooth 1D value noise, used for wind drift and swell. */
 export function noise1(t, seed = 0) {
   const i = Math.floor(t);
   const f = t - i;
@@ -52,7 +49,6 @@ export function wrapAngle(a) {
 
 export const angleDiff = (a, b) => wrapAngle(a - b);
 
-/** Compass word for a heading, e.g. "NE". */
 export function compassPoint(rad) {
   const names = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
   const i = Math.round(((((rad % TAU) + TAU) % TAU) / TAU) * 16) % 16;

@@ -2,7 +2,6 @@
 // cargo weighs the hull down, and torn canvas slows her. The swell rocks the ship but never steers it.
 import { clamp, lerp, wrapAngle, noise1, toDeg } from './rng.js';
 
-/** Speed fraction by degrees off the wind, for square rigs and fore-and-aft rigs (they point higher). */
 const POLAR = {
   square: [[0, 0], [30, 0.03], [45, 0.3], [60, 0.64], [90, 0.95], [120, 1], [150, 0.92], [180, 0.8]],
   foreaft: [[0, 0], [30, 0.1], [45, 0.56], [60, 0.82], [90, 1], [120, 0.93], [150, 0.78], [180, 0.64]],
@@ -40,7 +39,6 @@ export function sailEfficiency(offDeg, rig) {
 
 export const pointOfSail = (offDeg) => POINTS_OF_SAIL.find((p) => offDeg < p.max) ?? POINTS_OF_SAIL[4];
 
-/** The wind of one voyage: a base direction that drifts, gusts, and backs or veers at set times. */
 export class ShiftingWind {
   constructor({ fromDeg = 45, knots = 14, gust = 0.25, shifts = [], seed = 1 }) {
     this.base = (fromDeg * Math.PI) / 180;
@@ -72,7 +70,6 @@ export class ShiftingWind {
   }
 }
 
-/** One step of a hull through the water: speed from the wind angle, turning from the helm, heel and wake. */
 export function stepShipMotion(ship, wind, dt) {
   const cls = ship.cls;
   const off = angleOffWind(ship.heading, wind.from);
@@ -85,7 +82,6 @@ export function stepShipMotion(ship, wind, dt) {
   const target =
     cls.speed * ship.mods.speed * ship.sailEff * power * windFactor * loadDrag * (1 - 0.55 * ship.sailDamage) * (ship.shoal ? 0.45 : 1);
   ship.speed = lerp(ship.speed, target, clamp(dt * (target > ship.speed ? 0.45 : 0.7), 0, 1));
-  // The rudder bites harder with way on, but she always answers a little.
   const bite = clamp(0.4 + (0.6 * ship.speed) / (cls.speed * 0.7), 0.4, 1);
   ship.turnRate = lerp(ship.turnRate, ship.rudder * cls.turn * ship.mods.turn * bite, clamp(dt * 7, 0, 1));
   ship.heading = wrapAngle(ship.heading + ship.turnRate * dt);
@@ -107,7 +103,6 @@ export function stepShipMotion(ship, wind, dt) {
   for (const w of ship.wake) w.age += dt;
 }
 
-/** Turn toward a wanted heading, never pointing closer than 42 degrees to the wind (a ship tacks instead). */
 export function steerToward(ship, wanted, wind) {
   let h = wanted;
   const off = wrapAngle(h - wind.from);
@@ -117,7 +112,6 @@ export function steerToward(ship, wanted, wind) {
   return err;
 }
 
-/** Swell for the camera and hulls: small pitch and roll from layered noise, never applied to the helm. */
 export function swellAt(t, x, z, storm) {
   const amp = storm ? 2.6 : 1;
   return {

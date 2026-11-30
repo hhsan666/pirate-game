@@ -34,17 +34,15 @@ export function startVoyage(campaign, contract, seed = 7) {
   v.player = player;
   v.startCrew = player.crew;
   v.ships.push(player);
-  // Enemy sails, fanned out ahead of the bow.
   contract.enemies.forEach((e, i) => {
     const [r0, r1] = PLACE_RANGE[e.place];
-    const a = course + (i % 2 ? 1 : -1) * (0.18 + 0.16 * i) + rng.range(-0.08, 0.08);
+    const a = e.place === 'horizon' && i > 0 ? course - 0.18 + rng.range(-0.12, 0.12) : course + (i % 2 ? 1 : -1) * (0.18 + 0.16 * i) + rng.range(-0.08, 0.08);
     const r = rng.range(r0, r1);
     const ship = createShip({ cls: e.cls, faction: e.faction, temper: e.temper, x: Math.sin(a) * r, z: Math.cos(a) * r, heading: a + Math.PI * rng.range(0.6, 1.2), target: !!e.target, cargo: e.cargo ?? { salt: 6 }, name: e.name, mods: e.mods });
     if (e.strikeAt) ship.strikeAt = e.strikeAt;
     ship.speed = ship.cls.speed * 0.4;
     v.ships.push(ship);
   });
-  // Islands and reefs, kept clear of the opening ground.
   const count = contract.weather === 'storm' ? 11 : 8;
   for (let tries = 0; v.islands.length < count && tries < 400; tries++) {
     const x = rng.range(-1500, 1500);
@@ -102,7 +100,6 @@ export function visibleRange(v) {
   return v.weather === 'fog' ? 300 : v.weather === 'night' ? 520 : v.campaign.upgrades.includes('glass') ? 1500 : 1200;
 }
 
-/** One tick of the voyage: helm and orders, the captains' minds, the sea, the guns and the score. */
 export function updateVoyage(v, input, dt) {
   const p = v.player;
   v.time += dt;
@@ -191,7 +188,6 @@ function cycleTarget(v) {
   v.target = list[(i + 1) % list.length];
 }
 
-/** Which battery the target lies on, or the readier one. */
 export function bestSide(v) {
   const p = v.player;
   const t = v.target;
@@ -467,12 +463,10 @@ function sample(v) {
   v.samples.push({ sec, hull: v.player.hull / v.player.maxHull, crew: v.player.crew / v.player.maxCrew, enemy: t ? t.hull / t.maxHull : null });
 }
 
-/** Is the ship upwind of the other, holding the weather gauge? */
 export function holdsWeatherGauge(v, a, b) {
   return Math.abs(angleDiff(bearing(b.x, b.z, a.x, a.z), v.wind.from)) < 1.05;
 }
 
-/** The moment in three cards: the seamanship, the gunnery and the crew, in sea terms and numbers. */
 export function describeMoment(v) {
   const p = v.player;
   const t = v.target;
@@ -503,7 +497,6 @@ export function describeMoment(v) {
   return [sail, guns, crew];
 }
 
-/** Three orders for the moment, each with its odds and its risk. */
 export function tacticalOptions(v) {
   const p = v.player;
   const t = v.target;
@@ -520,7 +513,6 @@ export function tacticalOptions(v) {
   ];
 }
 
-/** Why the voyage was lost, and what would have saved it. */
 export function analyseDefeat(v) {
   const by = {};
   for (const d of v.damageLog) by[d.cause] = (by[d.cause] ?? 0) + d.amount;
@@ -541,7 +533,6 @@ export function analyseDefeat(v) {
   return { cause: top, ...(table[top] ?? table.sunk) };
 }
 
-/** Close the books: prize, damage, crew, records, the change from last voyage, and three offers. */
 export function settleVoyage(v) {
   const c = v.campaign;
   const p = v.player;

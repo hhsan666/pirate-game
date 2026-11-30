@@ -24,7 +24,6 @@ export function createInput(canvas, toStage) {
     mouse,
     held: (...codes) => codes.some((c) => held.has(c)),
     hit: (...codes) => codes.some((c) => pressed.has(c)),
-    /** True once per click inside the rectangle. */
     clickIn(x, y, w, h) {
       return mouse.clicked && mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h;
     },

@@ -47,7 +47,6 @@ function go(scene) {
   setMusic(scene !== 'voyage' && !game.muted);
 }
 
-/** A dusk sea under the title: the Cinderkeel at easy sail, a Tithe frigate and a red-sailed xebec beyond. */
 function makeTitleSea() {
   const player = createShip({ cls: 'sloop', faction: 'player', x: 0, z: 0, heading: 1.1 });
   const frigate = createShip({ cls: 'frigate', faction: 'tithe', x: 180, z: 430, heading: 4.2 });
@@ -206,7 +205,6 @@ function resultsScene() {
   }
 }
 
-/** Back in port: patch the hull, sign on hands, tend the wounded, as far as the purse allows. */
 function portServices(c) {
   const notes = [];
   const repair = Math.round((1 - c.hullPct) * 140);
@@ -249,7 +247,6 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// Read-only view for automated play-tests and screenshots: the game is driven by keys and clicks alone.
 window.__lanternwake = {
   get scene() {
     return game.scene;

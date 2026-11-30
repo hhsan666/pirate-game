@@ -1,9 +1,8 @@
 // The ships of the Lanternwake Shoals: eight hull classes with their own silhouettes, four flags,
 // and the enemy captain's mind, a state machine you can read on the HUD.
 import { clamp, dist, bearing, wrapAngle, angleDiff } from './rng.js';
-import { steerToward, SAIL_PLAN } from './sailing.js';
+import { steerToward } from './sailing.js';
 
-/** Hull, rig and guns per class. masts: position along the hull (0 stern, 1 bow), height, rig. */
 export const SHIP_CLASSES = {
   cutter: { name: 'Cutter', length: 16, beam: 5, freeboard: 1.6, castle: 0, speed: 17, turn: 0.75, hull: 60, crew: 18, guns: 3, gunRange: 150, hold: 24, rig: 'foreaft', jib: true, masts: [{ at: 0.55, h: 16, rig: 'gaff' }] },
   sloop: { name: 'Sloop', length: 21, beam: 6.4, freeboard: 1.9, castle: 0.7, speed: 16, turn: 0.66, hull: 110, crew: 46, guns: 5, gunRange: 165, hold: 40, rig: 'foreaft', jib: true, masts: [{ at: 0.56, h: 21, rig: 'gafftop' }] },
@@ -56,7 +55,6 @@ export function createShip({ cls, faction, x, z, heading, temper = 'warship', na
   };
 }
 
-/** The enemy captain decides: patrol, chase, swing the broadside, flee, board, or strike colours. */
 export function thinkEnemyCaptain(ship, v, dt) {
   const p = v.player;
   if (ship.sunk || ship.captured) return;
@@ -141,7 +139,6 @@ function bestEscapeHeading(ship, away, wind) {
   return best;
 }
 
-/** Look one long cable ahead; if a reef lies there, bear off to the side away from it. */
 export function avoidIslands(ship, v, wanted) {
   for (const isl of v.islands) {
     const ax = ship.x + Math.sin(wanted) * 120;
@@ -153,9 +150,3 @@ export function avoidIslands(ship, v, wanted) {
   }
   return wanted;
 }
-
-export function shipWeight(ship) {
-  return Object.values(ship.cargo).reduce((a, b) => a + b, 0);
-}
-
-export const sailName = (ship) => SAIL_PLAN[ship.sail].name;

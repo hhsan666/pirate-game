@@ -65,7 +65,6 @@ function tone(time, freq, dur, gain, type = 'sine', slideTo = 0) {
   o.stop(time + dur + 0.05);
 }
 
-/** A cannon: a low thump that drops in pitch under a roar of smoke; quieter far away. */
 export function playCannon(distance = 0, delay = 0) {
   if (!ac) return;
   const t = ac.currentTime + delay;
@@ -101,7 +100,6 @@ export function playClick() {
   tone(ac.currentTime, 880, 0.06, 0.08, 'triangle', 660);
 }
 
-/** Rising fiddle run for a prize, falling one for a loss. */
 export function playFanfare(win = true) {
   if (!ac) return;
   const notes = win ? [62, 66, 69, 74, 78, 81] : [69, 65, 62, 57, 53];
@@ -132,7 +130,6 @@ function fiddle(time, midi, dur, gain) {
   vib.stop(time + dur + 0.05);
 }
 
-/** The surf bed: looped noise whose loudness follows the wind. */
 function startSurf() {
   const src = ac.createBufferSource();
   src.buffer = noise;
@@ -151,7 +148,6 @@ export function setSeaLevel(windKnots, storm) {
   seaGain.gain.setTargetAtTime(0.05 + Math.min(0.25, windKnots / 140) + (storm ? 0.12 : 0), ac.currentTime, 0.5);
 }
 
-// "The Lantern Keeper's Reel": an original tune in D dorian, played on the chart and in port.
 const REEL = [62, 64, 65, 69, 67, 65, 64, 62, 60, 62, 64, 65, 67, 69, 72, 69, 70, 69, 67, 65, 64, 65, 67, 64, 62, 64, 65, 62, 60, 57, 60, 62];
 
 export function setMusic(on) {
