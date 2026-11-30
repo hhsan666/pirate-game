@@ -137,6 +137,31 @@ export function renderSea(ctx, cam, v, opts = {}) {
   drawWeather(ctx, cam, sky, v);
 }
 
+function inside(pts, px, py) {
+  let hit = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i];
+    const [xj, yj] = pts[j];
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
+/** Would a label at this rectangle cover any polygon of your ship? Tested against the shapes, not their boxes. */
+export function overShip(cam, x, y, w, h) {
+  const x0 = x - 4;
+  const y0 = y - 4;
+  const x1 = x + w + 4;
+  const y1 = y + h + 4;
+  for (const b of cam.playerParts ?? []) {
+    if (x0 >= b.x1 || x1 <= b.x0 || y0 >= b.y1 || y1 <= b.y0) continue;
+    if (!b.pts) return true;
+    if (b.pts.some(([px, py]) => px >= x0 && px <= x1 && py >= y0 && py <= y1)) return true;
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) if (inside(b.pts, x0 + ((x1 - x0) * i) / 4, y0 + ((y1 - y0) * j) / 2)) return true;
+  }
+  return false;
+}
+
 function drawArcLabels(ctx, cam) {
   for (const l of cam.arcLabels ?? []) {
     ctx.font = `bold ${l.size}px Georgia, serif`;
@@ -145,7 +170,7 @@ function drawArcLabels(ctx, cam) {
       const q = project(cam, wx, 0, wz);
       if (!q || q.y < cam.hy + 6 || q.y > STAGE_H - 116 || q.x < 30 + w / 2 || q.x > STAGE_W - 30 - w / 2) continue;
       const box = { x0: q.x - w / 2, x1: q.x + w / 2, y0: q.y - l.size - 2, y1: q.y + 6 };
-      if ((cam.playerParts ?? []).some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;
+      if (overShip(cam, box.x0, box.y0, w, l.size + 8)) continue;
       ctx.fillStyle = 'rgba(14,10,6,0.78)';
       ctx.fillRect(box.x0, box.y0, w, l.size + 8);
       ctx.textAlign = 'center';
@@ -523,7 +548,7 @@ function polyItem(items, cam, pts, fill, stroke, lw = 1) {
   const ys = scr.map((q) => q[1]);
   const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
   if (box.x1 - box.x0 > 3000 || box.y1 - box.y0 > 3000) return; // a face grazing the lens, not a thing to see
-  if (silhouette) silhouette.push(box);
+  if (silhouette) silhouette.push({ ...box, pts: scr });
   items.push({
     d,
     draw(ctx) {
@@ -896,10 +921,10 @@ function effectItems(cam, v, items) {
   for (const b of v.balls) {
     if (b.delay > 0) continue;
     const c = toCam(cam, b.x, b.y, b.z);
-    if (c[2] < 2) continue;
+    if (c[2] < 12) continue;
     const sx = cam.cx + (cam.f * c[0]) / c[2];
     const sy = cam.hy - (cam.f * c[1]) / c[2];
-    const r = Math.max(2, (cam.f * 0.6) / c[2]);
+    const r = clamp((cam.f * 0.6) / c[2], 2, 6);
     const tail = b.trail[0] ? project(cam, b.trail[0].x, b.trail[0].y, b.trail[0].z) : null;
     items.push({ d: c[2], draw(ctx) {
       if (tail) {

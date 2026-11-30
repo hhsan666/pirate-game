@@ -7,7 +7,7 @@ import { SAIL_PLAN } from './sailing.js';
 import { hitChance, inArc, cannonArc, SHOT_TYPES } from './gunnery.js';
 import { drawPortrait, moraleWord } from './crew.js';
 import { GOODS, CONTRACTS } from './campaign.js';
-import { project, STAGE_W, STAGE_H } from './sea-view.js';
+import { project, overShip, STAGE_W, STAGE_H } from './sea-view.js';
 import { tacticalOptions, bestSide, visibleRange, describeMoment } from './voyage.js';
 
 const INK = '#2a1c10';
@@ -157,8 +157,7 @@ function playerScreenBox(cam, p) {
   return { x0: Math.min(...pts.map((q) => q.x)), x1: Math.max(...pts.map((q) => q.x)), y0: Math.min(...pts.map((q) => q.y)), y1: Math.max(...pts.map((q) => q.y)) };
 }
 
-const overlaps = (b, x, y, w, h) => b && x < b.x1 && x + w > b.x0 && y < b.y1 && y + h > b.y0;
-const overShip = (cam, x, y, w, h) => (cam.playerParts ?? []).some((b) => overlaps(b, x - 4, y - 4, w + 8, h + 8));
+
 
 function drawSailTags(ctx, cam, v, box, left = 230, right = 800) {
   const p = v.player;
