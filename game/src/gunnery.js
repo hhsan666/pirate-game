@@ -92,6 +92,8 @@ export function fireBroadside(v, ship, side, target) {
     v.stats.broadsides++;
     v.stats.shots += guns;
     v.lastBroadside = { t: v.time, side, chance, target: target?.id ?? null, hits: 0 };
+    v.banners.push({ text: 'BROADSIDE!', sub: `${guns} guns from ${side} · hit chance ${Math.round(chance * 100)}%`, color: '#ffb35c', t: 0 });
+    if (v.banners.length > 2) v.banners.shift();
   }
   return true;
 }

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternwake: The Inked Sea</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0f16; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; outline: none; }
+  .sr-only { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+</style>
+</head>
+<body>
+<canvas id="sea" width="1024" height="640" tabindex="0" aria-label="Lanternwake: The Inked Sea, a pirate sailing game"></canvas>
+<p id="how-to-play" class="sr-only">Sail by the wind: A/D helm, W/S sails, speed set by the angle off the wind. Q/E fire port and starboard broadsides inside the cannon arcs drawn on the water. 1/2/3 orders with hit odds and risk, Tab target, B board. 14 contracts, 6 ports, 24 upgrades, 8 ship classes, 8 cargo goods, 6 named officers.</p>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

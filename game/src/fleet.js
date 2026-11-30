@@ -16,7 +16,7 @@ export const SHIP_CLASSES = {
 };
 
 export const FACTIONS = {
-  player: { name: 'Cinderkeel', hull: '#221d22', trim: '#e2732d', sail: '#f1e4c4', mark: '#d4502a', flag: '#161214' },
+  player: { name: 'Cinderkeel', hull: '#4a3a33', trim: '#e2732d', sail: '#f1e4c4', mark: '#d4502a', flag: '#d4502a' },
   tithe: { name: 'Gilded Tithe', hull: '#e9e2d0', trim: '#c79a22', sail: '#fbf7ea', mark: '#c79a22', flag: '#c79a22' },
   mourngull: { name: 'Mourngull Raiders', hull: '#3a3e46', trim: '#9c2f2f', sail: '#8f2a2a', mark: '#1b1717', flag: '#8f2a2a' },
   brinewick: { name: 'Brinewick Traders', hull: '#6e4b2e', trim: '#2f7069', sail: '#dccaa0', mark: '#2f7069', flag: '#2f7069' },
@@ -44,7 +44,7 @@ export function createShip({ cls, faction, x, z, heading, temper = 'warship', na
   const t = TEMPERS[temper];
   const names = SHIP_NAMES[faction];
   const id = nextId++;
-  const m = { speed: 1, turn: 1, hull: 1, reload: 1, accuracy: 1, range: 1, arc: 1, damage: 1, boarding: 1, ...mods };
+  const m = { speed: 1, turn: 1, hull: 1, reload: 1, accuracy: faction === 'player' ? 1 : 0.78, range: 1, arc: 1, damage: 1, boarding: 1, ...mods };
   return {
     id, cls: c, clsKey: cls, faction, side: FACTIONS[faction], name: name ?? names[id % names.length],
     x, z, heading, speed: 0, vx: 0, vz: 0, rudder: 0, turnRate: 0, sail: 2, heel: 0,

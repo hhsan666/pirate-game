@@ -39,7 +39,7 @@ export function startVoyage(campaign, contract, seed = 7) {
     const [r0, r1] = PLACE_RANGE[e.place];
     const a = course + (i % 2 ? 1 : -1) * (0.18 + 0.16 * i) + rng.range(-0.08, 0.08);
     const r = rng.range(r0, r1);
-    const ship = createShip({ cls: e.cls, faction: e.faction, temper: e.temper, x: Math.sin(a) * r, z: Math.cos(a) * r, heading: a + Math.PI * rng.range(0.6, 1.2), target: !!e.target, cargo: e.cargo ?? { salt: 6 }, name: e.name });
+    const ship = createShip({ cls: e.cls, faction: e.faction, temper: e.temper, x: Math.sin(a) * r, z: Math.cos(a) * r, heading: a + Math.PI * rng.range(0.6, 1.2), target: !!e.target, cargo: e.cargo ?? { salt: 6 }, name: e.name, mods: e.mods });
     if (e.strikeAt) ship.strikeAt = e.strikeAt;
     ship.speed = ship.cls.speed * 0.4;
     v.ships.push(ship);
@@ -381,7 +381,7 @@ function handleEvents(v) {
     v.lastBroadside.told = true;
     const lb = v.lastBroadside;
     if (lb.hits > 0) {
-      banner(v, lb.hits >= 3 ? 'BROADSIDE!' : 'HITS!', `${lb.hits} of ${v.player.cls.guns} balls struck home`, '#f2c14e');
+      banner(v, lb.hits >= 3 ? `${lb.hits} DIRECT HITS!` : `${lb.hits} HIT${lb.hits > 1 ? 'S' : ''}!`, `${lb.hits} of ${v.player.cls.guns} balls struck home`, '#f2c14e');
       logEvent(v, `Broadside: ${lb.hits} hits`);
       if (lb.hits >= 2 && !v.replay?.final) keepReplay(v, `LAST BROADSIDE · ${lb.hits} HITS`, lb.target);
     } else logEvent(v, 'Broadside fell short');
@@ -499,6 +499,7 @@ export function analyseDefeat(v) {
     boarded: { reason: 'Boarded by a larger crew.', fix: 'Keep moving and fire grapeshot into their deck before they close; Boarding Pikes help.' },
     boarding: { reason: 'Your boarding party was thrown back.', fix: 'Board only struck ships or crews smaller than yours: watch the crew odds on order 3.' },
     sunk: { reason: 'The hull gave way under fire.', fix: 'Keep your stern out of their arc and repair between fights.' },
+    abandoned: { reason: 'You broke off and left the contract unfinished.', fix: 'Fit an upgrade in the shipyard (Y on the chart) and try again: every contract can be sailed again.' },
     crew: { reason: 'Too few hands left to work the ship.', fix: 'Avoid grapeshot ranges and refill hands in port.' },
   };
   return { cause: top, ...(table[top] ?? table.sunk) };
