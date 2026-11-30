@@ -503,7 +503,13 @@ function drawCannonArcs(ctx, cam, v) {
       if (mine) label(`${Math.round(arc.range * f)} yd`, s.x + Math.sin(arc.center + arc.half * 0.82) * arc.range * f, s.z + Math.cos(arc.center + arc.half * 0.82) * arc.range * f, '#ffe2a6', 12);
     }
     const name = mine ? `${side === 'port' ? 'PORT' : 'STARBOARD'} ARC · ${Math.round(arc.range)} yd${ready ? '' : ` · ${s.reload[side].toFixed(1)}s`}` : `HER GUNS · ${Math.round(arc.range)} yd`;
-    const spots = (mine ? [0.55, 0.75, 0.9, 0.4] : [0.8, 0.6]).map((f) => [s.x + Math.sin(arc.center) * arc.range * f, s.z + Math.cos(arc.center) * arc.range * f]);
+    const spots = [];
+    for (const f of mine ? [0.55, 0.75, 0.9, 0.38] : [0.8, 0.6]) {
+      for (const side of mine ? [0, -0.6, 0.6] : [0]) {
+        const a = arc.center + side * arc.half;
+        spots.push([s.x + Math.sin(a) * arc.range * f, s.z + Math.cos(a) * arc.range * f]);
+      }
+    }
     label(name, spots[0][0], spots[0][1], mine ? '#ffd27a' : '#ff8fb0', mine ? 16 : 13, spots);
   };
   if (t) for (const side of ['port', 'starboard']) fan(t, side, false);
@@ -925,11 +931,16 @@ function effectItems(cam, v, items) {
     const sx = cam.cx + (cam.f * c[0]) / c[2];
     const sy = cam.hy - (cam.f * c[1]) / c[2];
     const r = clamp((cam.f * 0.6) / c[2], 2, 6);
-    const tail = b.trail[0] ? project(cam, b.trail[0].x, b.trail[0].y, b.trail[0].z) : null;
+    let tail = null;
+    for (let k = b.trail.length - 1; k >= 0; k--) {
+      const q = project(cam, b.trail[k].x, b.trail[k].y, b.trail[k].z);
+      if (!q || q.d < 12) break;
+      tail = q;
+    }
     items.push({ d: c[2], draw(ctx) {
       if (tail) {
         ctx.strokeStyle = 'rgba(255,236,200,0.8)';
-        ctx.lineWidth = r * 1.1;
+        ctx.lineWidth = Math.min(3, r);
         ctx.beginPath();
         ctx.moveTo(tail.x, tail.y);
         ctx.lineTo(sx, sy);

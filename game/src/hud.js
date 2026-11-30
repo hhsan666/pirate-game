@@ -189,7 +189,13 @@ function drawSailTags(ctx, cam, v, box, left = 230, right = 800) {
         break;
       }
     }
-    if (!found) continue;
+    if (!found) {
+      // a sail half-hidden behind your canvas still gets its name: up in the clear sky at the right, with a leader line
+      if (!isTarget && !far) continue;
+      x = right + 6 - w;
+      y = placed.length ? placed[placed.length - 1].y + 44 : 120;
+      if (overShip(cam, x, y, w, 34)) continue;
+    }
     placed.push({ x, y, w });
     ctx.fillStyle = isTarget ? 'rgba(130,18,14,0.92)' : 'rgba(30,20,12,0.85)';
     ctx.fillRect(x, y, w, 32);
@@ -200,7 +206,7 @@ function drawSailTags(ctx, cam, v, box, left = 230, right = 800) {
     text(ctx, sub, x + 7, y + 27, 11, '#fff3d6', 'left', 'normal');
     ctx.strokeStyle = isTarget ? '#ff9a7a' : 'rgba(246,226,179,0.8)';
     ctx.beginPath();
-    ctx.moveTo(q.x, y + 30);
+    ctx.moveTo(clamp(q.x, x + 6, x + w - 6), q.y > y ? y + 32 : y);
     ctx.lineTo(q.x, q.y - 2);
     ctx.stroke();
     if (s.target && !s.struck) text(ctx, '★ MARKED PRIZE', x + w / 2, y - 5, 11, GOLD, 'center');
