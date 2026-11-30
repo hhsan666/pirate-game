@@ -32,8 +32,27 @@
 | 12 | 721510 | Gilded Compass — Verdigris Sea Pirate Sandbox | carbon-forge |
 | 13 | 715403 | GALEMARK: The Wind Aims Your Guns - heel lifts the windward battery on | lufiaq |
 
-### 第2ラウンド（締切 JST 07:00）
-- 使用量の上限で JST 01:40〜06:35 の作業が止まり、06:00 までに v2 を提出できなかったため、v1 がそのまま審査される。
+### 第2ラウンド（締切 JST 07:00、審査 07:10、97件）
+- 使用量の上限で JST 01:40〜06:35 の作業が止まり、06:00 までに v2 を提出できなかったため、v1 がそのまま審査された。
+- v1: **41位 / 97、スコア 599869**（第1ラウンドから −151263。同じ版なので、この差はラウンド間の変動と参加作品の増加によるもの）
+- 36〜40位は v1 より低いスコアで上位にある。規約の「プレーオフ（上位40件）を戦った作品は戦っていない作品より上」により、v1 はプレーオフ外の先頭と読める。
+- 前後5件:
+
+| 順位 | スコア | 題名 | 投稿者 |
+|---|---|---|---|
+| 36 | 433221 | Fervent Orbit | priovan |
+| 37 | 422998 | SKULL & SAIL: Curse of the Golden Tide | ryuji777 |
+| 38 | 411606 | Salt & Smoke — Chart of the Widow's Reef | lomfi |
+| 39 | 389936 | BROADSIDE — a pirate sailing & gunnery game | azazex |
+| 40 | 342609 | TIDEBOUND — 6 ports, 5 cargoes, 3 enemy rigs, living wind & broadside  | mellow-finch-54 |
+| 41 | 599869 | Lanternwake: The Inked Sea | hhsan666 | ←自分 (v1)
+| 42 | 573738 | Proper Quill | rapid-coyote-67-5205 |
+| 43 | 570364 | BRASSWAKE | somewhatdude |
+| 44 | 564697 | BROADSIDE LEDGER | hazel-orca-64 |
+| 45 | 529210 | Blacktide Gambit | shinichi |
+| 46 | 526818 | BRASS & BRINE | rapid-robin-10-2453 |
+
+- 第1・第2ラウンドの前後5件に共通の題名がないため、「題名の変わらない上位作品の平均の下がり幅」は求められない。v1 自身の変化（同じ版）を基準として使う。
 
 ### v1 と v3 の比較（512×320 に縮小して並べた結果）
 v2（cb43610）は第2ラウンドに間に合わなかったため提出せず、改善を重ねた v3 を第3ラウンド向けに出す。v1 より明らかに良いと判断した理由は次のとおり。
