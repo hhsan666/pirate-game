@@ -91,7 +91,8 @@ export function fireBroadside(v, ship, side, target) {
     v.shake = Math.max(v.shake, 0.6);
     v.stats.broadsides++;
     v.stats.shots += guns;
-    v.lastBroadside = { t: v.time, side, chance, target: target?.id ?? null, hits: 0 };
+    const theirSide = target ? (angleDiff(bearing(target.x, target.z, ship.x, ship.z), target.heading) >= 0 ? 'starboard' : 'port') : 'port';
+    v.lastBroadside = { t: v.time, side, chance, target: target?.id ?? null, hits: 0, range: target ? Math.round(dist(ship.x, ship.z, target.x, target.z)) : 0, targetHull: target ? target.hull / target.maxHull : null, safe: target ? target.struck || !inArc(target, theirSide, ship) : true };
     v.banners.push({ text: 'BROADSIDE!', sub: `${guns} guns from ${side} · hit chance ${Math.round(chance * 100)}%`, color: '#ffb35c', t: 0 });
     if (v.banners.length > 2) v.banners.shift();
   }
@@ -107,7 +108,7 @@ export function updateCannonballs(v, dt) {
     }
     b.life -= dt;
     b.trail.push({ x: b.x, y: b.y, z: b.z });
-    if (b.trail.length > 6) b.trail.shift();
+    if (b.trail.length > 12) b.trail.shift();
     b.x += b.vx * dt;
     b.z += b.vz * dt;
     b.y += b.vy * dt;
@@ -157,10 +158,21 @@ function strikeHull(v, b, s) {
   v.fx.push({ kind: 'smoke', x: b.x, y: s.cls.freeboard, z: b.z, vx: 0, vy: 2, vz: 0, age: 0, life: 2.2, size: 3.5, dark: true });
   v.fx.push({ kind: 'text', x: b.x, y: s.cls.freeboard + 6, z: b.z, age: 0, life: 1.3, text: raking ? `RAKED −${Math.round(dmg)}` : `−${Math.round(dmg)}` });
   playTimberCrack();
+  v.fx.push({ kind: 'flash', x: b.x, y: s.cls.freeboard + 1, z: b.z, age: 0, life: 0.3, size: 7 });
   if (b.from === v.player) {
     v.stats.hits++;
     if (raking) v.stats.rakes++;
-    if (v.lastBroadside) v.lastBroadside.hits++;
+    const lb = v.lastBroadside;
+    if (lb) {
+      lb.hits++;
+      lb.damage = (lb.damage ?? 0) + dmg;
+      const head = v.banners.find((x) => x.text.startsWith('BROADSIDE!'));
+      if (head) {
+        head.text = `BROADSIDE! ${lb.hits} HIT${lb.hits > 1 ? 'S' : ''}`;
+        head.sub = `${lb.hits} of ${v.player.cls.guns} balls home · −${Math.round(lb.damage)} hull${raking ? ' · RAKED' : ''}`;
+        head.t = Math.min(head.t, 0.3);
+      }
+    }
   }
   if (s === v.player) {
     v.shake = Math.max(v.shake, raking ? 1.1 : 0.7);

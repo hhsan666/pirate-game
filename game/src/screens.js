@@ -257,6 +257,7 @@ function drawProgress(ctx, c) {
     if (frac !== null) bar(ctx, x + 66, y + 38, 66, 8, frac, GOLD);
   });
   text(ctx, `DAY ${c.day} · ${c.hull.toUpperCase()} · CREW ${c.crew.hands + 6} · MORALE ${moraleWord(averageMorale(c.crew))}`, 14, y + 70, 11, '#cdb58a', 'left', 'normal');
+  text(ctx, `THE SHOALS: ${SCALE.contracts} CONTRACTS · ${SCALE.ports} PORTS · ${SCALE.upgrades} UPGRADES · ${SCALE.classes} SHIP CLASSES · ${SCALE.goods} GOODS`, STAGE_W - 14, y + 70, 11, GOLD, 'right');
 }
 
 /** Port: the shipyard's twenty-four upgrades and three hulls, and the market's eight goods. */

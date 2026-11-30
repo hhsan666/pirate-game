@@ -17,9 +17,9 @@ export const SHIP_CLASSES = {
 
 export const FACTIONS = {
   player: { name: 'Cinderkeel', hull: '#4a3a33', trim: '#e2732d', sail: '#f1e4c4', mark: '#d4502a', flag: '#d4502a' },
-  tithe: { name: 'Gilded Tithe', hull: '#e9e2d0', trim: '#c79a22', sail: '#fbf7ea', mark: '#c79a22', flag: '#c79a22' },
-  mourngull: { name: 'Mourngull Raiders', hull: '#3a3e46', trim: '#9c2f2f', sail: '#8f2a2a', mark: '#1b1717', flag: '#8f2a2a' },
-  brinewick: { name: 'Brinewick Traders', hull: '#6e4b2e', trim: '#2f7069', sail: '#dccaa0', mark: '#2f7069', flag: '#2f7069' },
+  tithe: { name: 'Gilded Tithe', hull: '#e9e2d0', trim: '#c79a22', sail: '#e3b94e', mark: '#7a1f1f', flag: '#c79a22' },
+  mourngull: { name: 'Mourngull Raiders', hull: '#3a3e46', trim: '#9c2f2f', sail: '#8a1a1a', mark: '#1b1717', flag: '#8a1a1a' },
+  brinewick: { name: 'Brinewick Traders', hull: '#6e4b2e', trim: '#2f7069', sail: '#b9894a', mark: '#2f7069', flag: '#2f7069' },
 };
 
 export const CAPTAIN_STATES = ['PATROL', 'CHASE', 'BROADSIDE', 'FLEE', 'BOARD', 'STRUCK'];

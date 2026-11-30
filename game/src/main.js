@@ -1,5 +1,6 @@
 // Lanternwake: The Inked Sea. The frame loop and the five scenes: title, chart, port, voyage and results.
 import { startVoyage, updateVoyage, settleVoyage, endVoyage } from './voyage.js';
+import { createInput } from './input.js';
 import { createCamera, aimCamera, orbitCamera, renderSea, STAGE_W, STAGE_H } from './sea-view.js';
 import { drawVoyageHud, drawPause } from './hud.js';
 import { drawTitle, drawChart, drawPort, drawResults } from './screens.js';
@@ -7,7 +8,6 @@ import { newCampaign, loadCampaign, saveCampaign, CONTRACTS, UPGRADES, contractS
 import { createShip, SHIP_CLASSES } from './fleet.js';
 import { ShiftingWind, stepShipMotion } from './sailing.js';
 import { inArc, hitChance } from './gunnery.js';
-import { createInput } from './input.js';
 import { unlockAudio, setMusic, setSeaLevel, playClick } from './sound.js';
 import { makeRng, dist } from './rng.js';
 
@@ -262,6 +262,7 @@ window.__lanternwake = {
     return {
       time: v.time, outcome: v.outcome, hull: p.hull / p.maxHull, crew: p.crew, sail: p.sail, speed: p.speed, heading: p.heading,
       wind: v.wind.from, banners: v.banners.map((b) => b.text), boarding: !!v.boarding, balls: v.balls.length,
+      lastHits: v.lastBroadside?.hits ?? 0, sinceFire: v.lastBroadside ? v.time - v.lastBroadside.t : 99, deckView: !!v.deckView,
       reload: { ...p.reload },
       target: t ? { name: t.name, dist: dist(p.x, p.z, t.x, t.z), state: t.state, struck: t.struck, captured: t.captured, sunk: t.sunk, hull: t.hull / t.maxHull, portArc: inArc(p, 'port', t), starboardArc: inArc(p, 'starboard', t), odds: Math.max(hitChance(p, 'port', t, v), hitChance(p, 'starboard', t, v)) } : null,
     };

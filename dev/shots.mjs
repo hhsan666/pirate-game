@@ -47,17 +47,18 @@ async function fightForPrize({ coverShots = 0, limit = 200000 } = {}) {
       continue;
     }
     const t = s.target;
-    const justFired = Math.max(s.reload.port, s.reload.starboard) > 4.2 && Date.now() - lastFire < 900;
-    if (justFired && coverShots > taken && t && t.dist > 60 && t.dist < 200 && s.balls > 0) {
-      await sleep(taken % 2 ? 700 : 450);
+    // the shutter waits for the moment the balls strike home, not the moment they leave the guns
+    if (coverShots > taken && t && t.dist > 60 && t.dist < 200 && s.sinceFire < 1.2 && s.lastHits > 0 && Date.now() - lastFire < 2500) {
+      await sleep(taken % 2 ? 120 : 40);
       await shoot(`cover-${taken}`);
       taken++;
+      lastFire = 0;
       continue;
     }
     if (t && !t.struck && !t.captured && t.dist < 175 && (t.portArc || t.starboardArc) && (s.reload.port <= 0 || s.reload.starboard <= 0)) {
       await press('Digit1');
       lastFire = Date.now();
-    } else if (t && (t.struck || t.dist > 175)) {
+    } else if (t && (t.struck || t.state === 'FLEE' || t.dist > 175)) {
       await press('Digit3');
     } else if (t) {
       await press(s.reload.port > 0 && s.reload.starboard > 0 ? 'Digit2' : 'Digit1');
@@ -79,6 +80,8 @@ try {
   await waitScene('results');
   await sleep(1200);
   await shoot('results-first-light');
+  await press('Digit1');
+  await sleep(300);
   await press('Enter');
   await waitScene('chart');
   // Contract 4: the squall. Reef to battle sail and ride it out.
@@ -95,16 +98,21 @@ try {
   await waitScene('results');
   await sleep(1000);
   await shoot('results-squall');
+  await press('Digit1');
+  await sleep(300);
   await press('Enter');
   await waitScene('chart');
   // Contract 3: the Tithe Collector at dusk, the cover broadside.
   await choose('tithe-collector');
   await press('Enter');
   await waitScene('voyage');
+  await press('KeyH');
   await fightForPrize({ coverShots: 6 });
   await waitScene('results');
   await sleep(1500);
   await shoot('results-tithe');
+  await press('Digit1');
+  await sleep(300);
   await press('Enter');
   await waitScene('chart');
   await sleep(300);

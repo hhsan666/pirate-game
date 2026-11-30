@@ -8,7 +8,7 @@ import { hitChance, inArc, cannonArc, SHOT_TYPES } from './gunnery.js';
 import { drawPortrait, moraleWord } from './crew.js';
 import { GOODS, CONTRACTS } from './campaign.js';
 import { project, STAGE_W, STAGE_H } from './sea-view.js';
-import { tacticalOptions, bestSide, visibleRange } from './voyage.js';
+import { tacticalOptions, bestSide, visibleRange, describeMoment } from './voyage.js';
 
 const INK = '#2a1c10';
 const PAPER = 'rgba(244,230,196,0.93)';
@@ -68,8 +68,9 @@ export function outlined(ctx, s, x, y, size, color, align = 'center') {
   ctx.fillText(s, x, y);
 }
 
-/** Every instrument, drawn over the sea view. */
+/** Every instrument, drawn over the sea view; in deck view (H) only a thin strip and three cards explaining the moment. */
 export function drawVoyageHud(ctx, cam, v) {
+  if (v.deckView) return drawDeckView(ctx, cam, v);
   const shipBox = playerScreenBox(cam, v.player);
   drawSailTags(ctx, cam, v, shipBox);
   drawPlayerLabel(ctx, cam, v, shipBox);
@@ -81,6 +82,67 @@ export function drawVoyageHud(ctx, cam, v) {
   drawOrders(ctx, v);
   drawBanners(ctx, v, shipBox);
   if (v.boarding) drawBoarding(ctx, v);
+}
+
+/** Deck view: the scene fills the screen; a thin strip on top and three cards below say what is happening. */
+function drawDeckView(ctx, cam, v) {
+  const box = playerScreenBox(cam, v.player);
+  drawSailTags(ctx, cam, v, box, 14, 1010);
+  drawPlayerLabel(ctx, cam, v, box, 500);
+  ctx.fillStyle = 'rgba(20,12,6,0.74)';
+  ctx.fillRect(0, 0, STAGE_W, 30);
+  ctx.fillStyle = EMBER;
+  ctx.fillRect(0, 30, STAGE_W, 2);
+  const idx = CONTRACTS.indexOf(v.contract) + 1;
+  text(ctx, `CONTRACT ${idx}/${CONTRACTS.length} · ${v.contract.name.toUpperCase()}`, 12, 20, 13, '#fbe9c4');
+  text(ctx, v.objective, STAGE_W / 2, 20, 14, GOLD, 'center');
+  text(ctx, `${v.weather.toUpperCase()} · WIND ${Math.round(v.wind.knots)} KN ${compassPoint(v.wind.from)} · H: INSTRUMENTS`, STAGE_W - 12, 20, 12, '#d9b77a', 'right');
+  drawBanners(ctx, v, box);
+  const cards = describeMoment(v);
+  const colors = ['#1f6f8b', '#a3261c', '#4f6a2f'];
+  const heads = ['SEAMANSHIP', 'GUNNERY', 'CREW & CARGO'];
+  cards.forEach((c, i) => {
+    const x = 10 + i * 338;
+    const y = 530;
+    const w = 328;
+    const h = 102;
+    ctx.fillStyle = 'rgba(244,230,196,0.95)';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = colors[i];
+    ctx.fillRect(x, y, w, 36);
+    ctx.strokeStyle = '#3b2412';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    text(ctx, heads[i], x + 10, y + 12, 9, '#f6e2b3');
+    ctx.font = 'bold 17px Georgia, serif';
+    const fit = Math.min(1, (w - 20) / ctx.measureText(c.title).width);
+    text(ctx, c.title, x + 10, y + 31, Math.floor(17 * fit), '#fff8e6');
+    let ty = y + 54;
+    if (c.portraits) {
+      v.campaign.crew.officers.forEach((o, k) => drawPortrait(ctx, x + 8 + k * 36, y + 40, 32, o));
+      ty = y + 92;
+      text(ctx, c.lines[0], x + w - 10, ty, 12, INK, 'right', 'normal');
+      return;
+    }
+    for (const line of c.lines) ty = wrapText(ctx, line, x + 10, ty, w - 20, 16, 13) + 17;
+  });
+}
+
+function wrapText(ctx, s, x, y, w, lh, size) {
+  ctx.font = `${size}px Georgia, serif`;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = INK;
+  let line = '';
+  for (const word of s.split(' ')) {
+    if (line && ctx.measureText(line + word).width > w) {
+      ctx.fillText(line, x, y);
+      y += lh;
+      line = '';
+    }
+    line += `${word} `;
+  }
+  ctx.fillText(line, x, y);
+  return y;
 }
 
 function playerScreenBox(cam, p) {
@@ -98,8 +160,9 @@ function playerScreenBox(cam, p) {
 }
 
 const overlaps = (b, x, y, w, h) => b && x < b.x1 && x + w > b.x0 && y < b.y1 && y + h > b.y0;
+const overShip = (cam, x, y, w, h) => (cam.playerParts ?? []).some((b) => overlaps(b, x - 4, y - 4, w + 8, h + 8));
 
-function drawSailTags(ctx, cam, v, box) {
+function drawSailTags(ctx, cam, v, box, left = 230, right = 800) {
   const p = v.player;
   for (const s of v.ships) {
     if (s === p || s.sunk || s.captured) continue;
@@ -107,34 +170,35 @@ function drawSailTags(ctx, cam, v, box) {
     if (d > visibleRange(v)) continue;
     const top = s.cls.masts.reduce((a, m) => Math.max(a, m.h), 0);
     const q = project(cam, s.x, top + 4, s.z);
-    if (!q || q.x < 230 || q.x > 800 || q.y < 50) continue;
+    if (!q || q.x < left || q.x > right || q.y < 50) continue;
     const isTarget = s === v.target;
     const far = d > 300;
-    const label = s.struck ? 'STRUCK · BOARD HER' : far ? 'ENEMY SAIL ON THE HORIZON' : s.temper === 'merchant' ? 'MERCHANT PRIZE' : 'ENEMY WARSHIP';
-    const sub = `${s.side.name} ${s.cls.name} · ${(d / 200).toFixed(1)} nm`;
-    ctx.font = 'bold 11px Georgia, serif';
+    const label = s.struck ? 'STRUCK · BOARD HER' : far ? 'ENEMY SAIL ON THE HORIZON' : `ENEMY SAIL · ${s.temper === 'merchant' ? 'MERCHANT' : s.cls.name.toUpperCase()}`;
+    const sub = `“${s.name}” · ${s.cls.name} · ${Math.round(d)} yd`;
+    ctx.font = 'bold 12px Georgia, serif';
     const w = Math.max(ctx.measureText(label).width, ctx.measureText(sub).width) + 14;
     // above the sail if that is clear of your ship, else beside it, else above your mastheads
-    const spots = [[q.x - w / 2, q.y - 40], [q.x + 16, q.y - 34], [q.x - w - 16, q.y - 34], [q.x - w / 2, (box ? box.y0 : q.y) - 40]];
+    const spots = [[q.x - w / 2, q.y - 40], [q.x + 16, q.y - 34], [q.x - w - 16, q.y - 34], [q.x + 60, q.y - 80], [q.x - w / 2, q.y - 100], [q.x + 110, q.y + 10], [right - w, q.y - 60], [q.x - w / 2, (box ? box.y0 : q.y) - 40]];
     let x = 0;
     let y = 0;
     let found = false;
     for (const [sx, sy] of spots) {
-      x = clamp(sx, 226, 806 - w);
+      x = clamp(sx, left - 4, right + 6 - w);
       y = clamp(sy, 48, 520);
-      if (!overlaps(box, x, y, w, 34)) {
+      const underBanner = v.banners.length > 0 && y < 112;
+      if (!overShip(cam, x, y, w, 34) && !underBanner) {
         found = true;
         break;
       }
     }
     if (!found) continue;
-    ctx.fillStyle = isTarget ? 'rgba(120,20,16,0.88)' : 'rgba(30,20,12,0.75)';
-    ctx.fillRect(x, y, w, 30);
-    ctx.strokeStyle = isTarget ? '#ff9a7a' : 'rgba(246,226,179,0.7)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x, y, w, 30);
-    text(ctx, label, x + 7, y + 12, 11, '#ffe6b0');
-    text(ctx, sub, x + 7, y + 25, 10, '#f3d9a8', 'left', 'normal');
+    ctx.fillStyle = isTarget ? 'rgba(130,18,14,0.92)' : 'rgba(30,20,12,0.85)';
+    ctx.fillRect(x, y, w, 32);
+    ctx.strokeStyle = isTarget ? '#ffb199' : 'rgba(246,226,179,0.85)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, 32);
+    text(ctx, label, x + 7, y + 14, 12, '#ffe6b0');
+    text(ctx, sub, x + 7, y + 27, 11, '#fff3d6', 'left', 'normal');
     ctx.strokeStyle = isTarget ? '#ff9a7a' : 'rgba(246,226,179,0.8)';
     ctx.beginPath();
     ctx.moveTo(q.x, y + 30);
@@ -144,11 +208,11 @@ function drawSailTags(ctx, cam, v, box) {
   }
 }
 
-function drawPlayerLabel(ctx, cam, v, box) {
+function drawPlayerLabel(ctx, cam, v, box, maxY = 548) {
   if (!box) return;
   const p = v.player;
   const x = clamp((box.x0 + box.x1) / 2, 300, 720);
-  const y = Math.min(box.y1 + 14, 548);
+  const y = Math.min(box.y1 + 14, maxY);
   const label = `YOUR SHIP · ${p.name.toUpperCase()} · ${p.cls.name.toUpperCase()}, ${p.cls.guns * 2} GUNS`;
   ctx.font = 'bold 12px Georgia, serif';
   const w = ctx.measureText(label).width + 16;
@@ -480,7 +544,7 @@ function drawBanners(ctx, v, box) {
   const tw = ctx.measureText(b.text).width;
   const maxW = cx === 518 ? 560 : 270;
   const fit = Math.min(1, maxW / tw);
-  ctx.translate(cx, 92);
+  ctx.translate(cx, v.deckView ? 74 : 92);
   ctx.scale(pop * fit, pop * fit);
   outlined(ctx, b.text, 0, 0, size, b.color);
   ctx.restore();
@@ -490,7 +554,7 @@ function drawBanners(ctx, v, box) {
     ctx.font = 'bold 14px Georgia, serif';
     const sw = ctx.measureText(b.sub).width;
     const sx = cx === 518 ? cx : Math.min(cx, 806 - sw / 2);
-    outlined(ctx, b.sub, sx, 116, 14, '#fff3d6');
+    outlined(ctx, b.sub, sx, v.deckView ? 98 : 116, 14, '#fff3d6');
     ctx.restore();
   }
 }

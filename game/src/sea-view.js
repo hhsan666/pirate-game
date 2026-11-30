@@ -34,9 +34,9 @@ export function aimCamera(cam, v, dt) {
   const battle = v.camMode === 'battle' && t && !t.captured && dist(p.x, p.z, t.x, t.z) < 900;
   // The target sits right of centre, clear of your hull; your ship stands large in the foreground.
   const yaw = battle ? bearing(p.x, p.z, t.x, t.z) - 0.36 : p.heading;
-  const back = battle ? 24 + p.cls.length * 0.55 : 30 + p.cls.length * 0.7;
+  const back = battle ? 23 + p.cls.length * 0.62 : 30 + p.cls.length * 0.7;
   const side = battle ? 3 + p.cls.length * 0.05 : 0;
-  const height = battle ? 14 + p.cls.length * 0.12 : 15 + p.cls.length * 0.2;
+  const height = battle ? 11.5 + p.cls.length * 0.1 : 14 + p.cls.length * 0.2;
   const k = cam.ready ? clamp(dt * 2.2, 0, 1) : 1;
   cam.yaw = wrapAngle(cam.yaw + angleDiff(yaw, cam.yaw) * k);
   orient(cam);
@@ -47,7 +47,7 @@ export function aimCamera(cam, v, dt) {
   cam.z = lerp(cam.z, tz, kp);
   const sw = swellAt(v.time, cam.x, cam.z, v.weather === 'storm');
   cam.y = height + sw.bob * 0.25;
-  cam.hy = 196 + sw.roll * 40 + (v.shake ? Math.sin(v.time * 70) * v.shake * 5 : 0);
+  cam.hy = 176 + sw.roll * 40 + (v.shake ? Math.sin(v.time * 70) * v.shake * 5 : 0);
   cam.cx = STAGE_W / 2 + (v.shake ? Math.cos(v.time * 53) * v.shake * 5 : 0);
   cam.ready = true;
 }
@@ -127,7 +127,12 @@ export function renderSea(ctx, cam, v, opts = {}) {
   for (const s of v.ships) {
     if (s.sunk && s.sinkT > 9) continue;
     if (dist(s.x, s.z, cam.x, cam.z) > range) continue;
+    if (s === v.player) silhouette = [];
     shipFaces(s, cam, v, sky, items);
+    if (s === v.player) {
+      cam.playerParts = silhouette;
+      silhouette = null;
+    }
   }
   effectItems(cam, v, items);
   items.sort((a, b) => b.d - a.d);
@@ -203,8 +208,8 @@ function drawSky(ctx, cam, sky, t, weather) {
 function drawWater(ctx, cam, sky, t) {
   const g = ctx.createLinearGradient(0, cam.hy, 0, STAGE_H);
   g.addColorStop(0, sky.sea0);
-  g.addColorStop(0.35, mixHex(sky.sea0, sky.sea1, 0.6));
-  g.addColorStop(1, sky.sea1);
+  g.addColorStop(0.22, mixHex(sky.sea0, sky.sea1, 0.55));
+  g.addColorStop(1, mixHex(sky.sea1, '#000000', 0.35));
   ctx.fillStyle = g;
   ctx.fillRect(0, cam.hy, STAGE_W, STAGE_H - cam.hy);
   // sun glitter path
@@ -232,116 +237,136 @@ function mixHex(a, b, t) {
   return `rgb(${pa.map((x, i) => Math.round(lerp(x, pb[i], t))).join(',')})`;
 }
 
-/** Ink on the water: the chart's grid, a compass rose with rhumb lines, sounding rings and depths. */
+/** Ink on the water: a bold chart grid with latitude and longitude, compass roses with rhumb lines,
+ * sounding rings and depth figures around reefs, your plotted course, and the cartographer's wave marks. */
 function drawChartInk(ctx, cam, sky, v) {
   const ink = sky.ink;
   const span = 1300;
   const cx = cam.x + cam.fx * span * 0.45;
   const cz = cam.z + cam.fz * span * 0.45;
-  const step = 60;
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = rgba(ink, 0.2);
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = rgba(ink, 0.26);
   ctx.beginPath();
-  for (let gx = Math.floor((cx - span) / step) * step; gx <= cx + span; gx += step) {
-    segment(ctx, cam, toCam(cam, gx, 0, cz - span), toCam(cam, gx, 0, cz + span));
-  }
-  for (let gz = Math.floor((cz - span) / step) * step; gz <= cz + span; gz += step) {
-    segment(ctx, cam, toCam(cam, cx - span, 0, gz), toCam(cam, cx + span, 0, gz));
-  }
+  for (let gx = Math.floor((cx - span) / 60) * 60; gx <= cx + span; gx += 60) segment(ctx, cam, toCam(cam, gx, 0, cz - span), toCam(cam, gx, 0, cz + span));
+  for (let gz = Math.floor((cz - span) / 60) * 60; gz <= cz + span; gz += 60) segment(ctx, cam, toCam(cam, cx - span, 0, gz), toCam(cam, cx + span, 0, gz));
   ctx.stroke();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = rgba(ink, 0.34);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = rgba(ink, 0.46);
   ctx.beginPath();
   for (let gx = Math.floor((cx - span) / 300) * 300; gx <= cx + span; gx += 300) segment(ctx, cam, toCam(cam, gx, 0, cz - span), toCam(cam, gx, 0, cz + span));
   for (let gz = Math.floor((cz - span) / 300) * 300; gz <= cz + span; gz += 300) segment(ctx, cam, toCam(cam, cx - span, 0, gz), toCam(cam, cx + span, 0, gz));
   ctx.stroke();
-  // latitude / longitude figures at major crossings
-  ctx.fillStyle = rgba(ink, 0.55);
-  ctx.textAlign = 'center';
-  for (let gx = Math.floor((cam.x - 600) / 300) * 300; gx <= cam.x + 600; gx += 300) {
-    for (let gz = Math.floor((cam.z - 600) / 300) * 300; gz <= cam.z + 600; gz += 300) {
-      const p = project(cam, gx + 8, 0, gz + 8);
-      if (!p || p.d > 650 || p.y > STAGE_H) continue;
-      const size = clamp(2200 / p.d, 8, 22);
-      ctx.font = `italic ${size}px Georgia, serif`;
-      ctx.fillText(`${(12 + gz / 600).toFixed(1)}°N ${(61 - gx / 600).toFixed(1)}°W`, p.x + size * 3, p.y - 3);
+  const figure = (str, x, y, size) => {
+    ctx.font = `bold italic ${size}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = Math.max(2, size / 5);
+    ctx.strokeStyle = 'rgba(12,24,34,0.75)';
+    ctx.strokeText(str, x, y);
+    ctx.fillStyle = rgba(ink, 0.95);
+    ctx.fillText(str, x, y);
+  };
+  for (let gx = Math.floor((cam.x - 700) / 300) * 300; gx <= cam.x + 700; gx += 300) {
+    for (let gz = Math.floor((cam.z - 700) / 300) * 300; gz <= cam.z + 700; gz += 300) {
+      const p = project(cam, gx, 0, gz);
+      if (!p || p.d > 700 || p.y > STAGE_H - 120 || p.y < cam.hy + 6) continue;
+      figure(`${(12 + gz / 600).toFixed(1)}°N ${(61 - gx / 600).toFixed(1)}°W`, p.x, p.y - 4, clamp(4200 / p.d, 12, 24));
     }
   }
-  // compass rose near the start, with rhumb lines across the chart
-  const rose = { x: 0, z: 260 };
-  ctx.strokeStyle = rgba(ink, 0.16);
-  ctx.lineWidth = 1;
+  // compass roses every 700 yards of chart, with rhumb lines out across the sea
+  const roseX = Math.round((cam.x + cam.fx * 140) / 300) * 300;
+  const roseZ = Math.round((cam.z + cam.fz * 140) / 300) * 300;
+  ctx.strokeStyle = rgba(ink, 0.24);
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2;
-    segment(ctx, cam, toCam(cam, rose.x, 0, rose.z), toCam(cam, rose.x + Math.sin(a) * 2400, 0, rose.z + Math.cos(a) * 2400));
+    segment(ctx, cam, toCam(cam, roseX, 0, roseZ), toCam(cam, roseX + Math.sin(a) * 2400, 0, roseZ + Math.cos(a) * 2400));
   }
   ctx.stroke();
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2;
-    const long = k % 4 === 0 ? 120 : k % 2 === 0 ? 80 : 55;
-    const w = 0.12;
-    const tri = [
-      toCam(cam, rose.x, 0, rose.z),
-      toCam(cam, rose.x + Math.sin(a - w) * long * 0.3, 0, rose.z + Math.cos(a - w) * long * 0.3),
-      toCam(cam, rose.x + Math.sin(a) * long, 0, rose.z + Math.cos(a) * long),
-      toCam(cam, rose.x + Math.sin(a + w) * long * 0.3, 0, rose.z + Math.cos(a + w) * long * 0.3),
-    ];
+    const long = k % 4 === 0 ? 130 : k % 2 === 0 ? 85 : 55;
+    const tri = [toCam(cam, roseX, 0, roseZ), toCam(cam, roseX + Math.sin(a - 0.13) * long * 0.3, 0, roseZ + Math.cos(a - 0.13) * long * 0.3), toCam(cam, roseX + Math.sin(a) * long, 0, roseZ + Math.cos(a) * long), toCam(cam, roseX + Math.sin(a + 0.13) * long * 0.3, 0, roseZ + Math.cos(a + 0.13) * long * 0.3)];
     if (pathPoly(ctx, cam, tri)) {
-      ctx.fillStyle = rgba(ink, k % 2 ? 0.16 : 0.32);
+      ctx.fillStyle = k === 0 ? 'rgba(200,60,40,0.75)' : rgba(ink, k % 2 ? 0.3 : 0.6);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(12,24,34,0.5)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     }
   }
-  ringOnWater(ctx, cam, rose.x, rose.z, 128, rgba(ink, 0.3), 2, null);
-  ringOnWater(ctx, cam, rose.x, rose.z, 140, rgba(ink, 0.2), 1, null);
+  ringOnWater(ctx, cam, roseX, roseZ, 140, rgba(ink, 0.6), 3.5, null);
+  ringOnWater(ctx, cam, roseX, roseZ, 152, rgba(ink, 0.35), 1.6, null);
+  const north = project(cam, roseX, 0, roseZ + 168);
+  if (north && north.y > cam.hy + 4) figure('N', north.x, north.y, clamp(5200 / north.d, 12, 30));
   // soundings: dashed rings and depth figures around every island
   for (const isl of v.islands) {
     if (dist(isl.x, isl.z, cam.x, cam.z) > 1800) continue;
-    ringOnWater(ctx, cam, isl.x, isl.z, isl.r + 22, rgba(ink, 0.42), 1.5, [8, 6]);
-    ringOnWater(ctx, cam, isl.x, isl.z, isl.r + 45, rgba(ink, 0.3), 1.2, [3, 7]);
+    ringOnWater(ctx, cam, isl.x, isl.z, isl.r + 22, rgba(ink, 0.6), 2.6, [10, 7]);
+    ringOnWater(ctx, cam, isl.x, isl.z, isl.r + 45, rgba(ink, 0.4), 1.8, [4, 8]);
     for (let k = 0; k < 7; k++) {
       const a = hash2(isl.seed, k) * Math.PI * 2;
       const r = isl.r + 30 + hash2(isl.seed, k + 9) * 90;
       const p = project(cam, isl.x + Math.sin(a) * r, 0, isl.z + Math.cos(a) * r);
-      if (!p || p.d > 900) continue;
-      ctx.font = `italic ${clamp(1500 / p.d, 7, 18)}px Georgia, serif`;
-      ctx.fillStyle = rgba(ink, 0.6);
-      ctx.fillText(String(2 + Math.floor(hash2(isl.seed, k + 3) * 11)), p.x, p.y);
+      if (!p || p.d > 900 || p.y > STAGE_H - 120) continue;
+      figure(String(2 + Math.floor(hash2(isl.seed, k + 3) * 11)), p.x, p.y, clamp(3000 / p.d, 11, 22));
     }
   }
-  // chart wave marks, the hatching a cartographer draws on open water
+  // your plotted course: a bold dashed rhumb line ahead of the bow
+  const p0 = v.player;
+  if (p0 && !p0.sunk) {
+    const a = toCam(cam, p0.x + Math.sin(p0.heading) * p0.cls.length * 0.7, 0, p0.z + Math.cos(p0.heading) * p0.cls.length * 0.7);
+    const b = toCam(cam, p0.x + Math.sin(p0.heading) * 300, 0, p0.z + Math.cos(p0.heading) * 300);
+    ctx.strokeStyle = 'rgba(20,30,40,0.7)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([16, 10]);
+    ctx.beginPath();
+    segment(ctx, cam, a, b);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const tip = project(cam, p0.x + Math.sin(p0.heading) * 300, 0, p0.z + Math.cos(p0.heading) * 300);
+    if (tip && tip.y > cam.hy + 4 && tip.y < STAGE_H - 120) figure(`COURSE ${Math.round(((p0.heading * 180) / Math.PI + 360) % 360)}°`, tip.x, tip.y - 4, clamp(4000 / tip.d, 11, 18));
+  }
+  // the sea's own texture: lit crests, dark troughs and whitecaps, thicker as the wind rises
   const storm = v.weather === 'storm';
-  ctx.strokeStyle = storm ? 'rgba(240,246,250,0.62)' : rgba(ink, 0.32);
-  ctx.lineWidth = storm ? 2 : 1.2;
-  ctx.beginPath();
-  const cell = storm ? 26 : 34;
+  const windy = clamp(v.wind.knots / 30, 0.3, 1);
+  const cell = storm ? 22 : 28;
   const bx = Math.floor(cam.x / cell);
   const bz = Math.floor(cam.z / cell);
-  for (let i = -12; i <= 12; i++) {
-    for (let j = -2; j <= 18; j++) {
-      const gx = (bx + i) * cell;
-      const gz = (bz + j) * cell;
+  const crests = new Path2D();
+  const troughs = new Path2D();
+  const caps = new Path2D();
+  for (let i = -14; i <= 14; i++) {
+    for (let j = -2; j <= 20; j++) {
       const h = hash2(bx + i, bz + j, 5);
-      if (h > 0.42) continue;
-      const wx = gx + h * cell;
-      const wz = gz + hash2(bx + i, bz + j, 6) * cell;
+      if (h > 0.55) continue;
+      const wx = (bx + i) * cell + h * cell;
+      const wz = (bz + j) * cell + hash2(bx + i, bz + j, 6) * cell;
       const c = toCam(cam, wx, 0, wz);
-      if (c[2] < 6 || c[2] > 420) continue;
+      if (c[2] < 6 || c[2] > 520) continue;
       const sx = cam.cx + (cam.f * c[0]) / c[2];
       const sy = cam.hy + (cam.f * cam.y) / c[2] + Math.sin(v.time * 1.6 + h * 30) * 1.5;
-      const w = (cam.f * (storm ? 4.2 : 2.6)) / c[2];
-      ctx.moveTo(sx - w, sy);
-      ctx.quadraticCurveTo(sx - w / 2, sy - w * 0.45, sx, sy);
-      ctx.quadraticCurveTo(sx + w / 2, sy + w * 0.45, sx + w, sy);
+      const w = (cam.f * (storm ? 4.6 : 3.2)) / c[2];
+      crests.moveTo(sx - w, sy);
+      crests.quadraticCurveTo(sx - w * 0.4, sy - w * 0.5, sx + w * 0.2, sy - w * 0.1);
+      troughs.moveTo(sx - w * 0.6, sy + w * 0.25);
+      troughs.quadraticCurveTo(sx, sy + w * 0.45, sx + w * 0.9, sy + w * 0.2);
+      if (h < 0.1 * windy + (storm ? 0.12 : 0)) caps.ellipse(sx - w * 0.3, sy - w * 0.25, w * 0.45, w * 0.12, 0, 0, Math.PI * 2);
     }
   }
-  ctx.stroke();
+  ctx.lineWidth = storm ? 2.4 : 2;
+  ctx.strokeStyle = 'rgba(4,22,36,0.42)';
+  ctx.stroke(troughs);
+  ctx.strokeStyle = storm ? 'rgba(240,246,250,0.75)' : 'rgba(255,255,255,0.55)';
+  ctx.stroke(crests);
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.fill(caps);
   // haze softens the far ink into the horizon
-  const hz = ctx.createLinearGradient(0, cam.hy, 0, cam.hy + 70);
-  hz.addColorStop(0, sky.haze + '0.95)');
+  const hz = ctx.createLinearGradient(0, cam.hy, 0, cam.hy + 60);
+  hz.addColorStop(0, sky.haze + '0.9)');
   hz.addColorStop(1, sky.haze + '0)');
   ctx.fillStyle = hz;
-  ctx.fillRect(0, cam.hy, STAGE_W, 70);
+  ctx.fillRect(0, cam.hy, STAGE_W, 60);
 }
 
 function ringOnWater(ctx, cam, x, z, r, style, width, dash) {
@@ -359,6 +384,29 @@ function ringOnWater(ctx, cam, x, z, r, style, width, dash) {
 }
 
 function drawWakes(ctx, cam, v) {
+  for (const s of v.ships) {
+    if (s.sunk || dist(s.x, s.z, cam.x, cam.z) > 700) continue;
+    const L = s.cls.length;
+    const B = s.cls.beam;
+    const ch = Math.cos(s.heading);
+    const sh = Math.sin(s.heading);
+    const W = (lx, lz) => toCam(cam, s.x + lx * ch + lz * sh, 0, s.z - lx * sh + lz * ch);
+    const surge = clamp(s.speed / 12, 0.15, 1.2);
+    const foam = [];
+    for (let k = 0; k <= 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      foam.push(W(Math.sin(a) * (B * 0.62 + 0.8), Math.cos(a) * (L * 0.54 + 0.8)));
+    }
+    if (pathPoly(ctx, cam, foam)) {
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.fill();
+    }
+    const bow = [W(0, L / 2 + 1.2 + surge * 2), W(B * 0.5 + 1.5 * surge, L * 0.32), W(B * 0.7 + 3 * surge, L * 0.12), W(B * 0.4, L * 0.3), W(-B * 0.4, L * 0.3), W(-B * 0.7 - 3 * surge, L * 0.12), W(-B * 0.5 - 1.5 * surge, L * 0.32)];
+    if (pathPoly(ctx, cam, bow)) {
+      ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.35 * Math.min(1, surge)})`;
+      ctx.fill();
+    }
+  }
   ctx.strokeStyle = 'rgba(255,255,255,0.55)';
   for (const s of v.ships) {
     for (let i = 1; i < s.wake.length; i++) {
@@ -373,8 +421,8 @@ function drawWakes(ctx, cam, v) {
         const pa = project(cam, a.x + ox, 0, a.z + oz);
         const pb = project(cam, b.x + ox * 0.9, 0, b.z + oz * 0.9);
         if (!pa || !pb) continue;
-        ctx.globalAlpha = life * 0.7;
-        ctx.lineWidth = clamp(220 / pb.d, 0.6, 5);
+        ctx.globalAlpha = life * 0.85;
+        ctx.lineWidth = clamp(420 / pb.d, 1, 9);
         ctx.beginPath();
         ctx.moveTo(pa.x, pa.y);
         ctx.lineTo(pb.x, pb.y);
@@ -385,71 +433,61 @@ function drawWakes(ctx, cam, v) {
   ctx.globalAlpha = 1;
 }
 
-/** The cannon arcs, painted on the water: your batteries in ember, the target's in red. */
+/** The cannon arcs, painted on the water: your two batteries as gold fans with yard marks and labels,
+ * the target's batteries in crimson, labelled as hers. */
 function drawCannonArcs(ctx, cam, v) {
   const p = v.player;
-  const show = [[p, true]];
-  if (v.target && !v.target.sunk && !v.target.struck && !v.target.captured) show.push([v.target, false]);
-  for (const [s, mine] of show) {
-    for (const side of ['port', 'starboard']) {
-      const arc = cannonArc(s, side);
-      const ready = s.reload[side] <= 0;
-      const poly = [toCam(cam, s.x, 0, s.z)];
-      for (let k = 0; k <= 16; k++) {
-        const a = arc.center - arc.half + (k / 16) * arc.half * 2;
-        poly.push(toCam(cam, s.x + Math.sin(a) * arc.range, 0, s.z + Math.cos(a) * arc.range));
-      }
-      if (!pathPoly(ctx, cam, poly)) continue;
-      const inside = mine && v.target && hitChance(s, side, v.target, v) > 0;
-      ctx.fillStyle = mine ? (ready ? (inside ? 'rgba(255,140,50,0.42)' : 'rgba(255,160,70,0.28)') : 'rgba(210,210,210,0.18)') : 'rgba(220,40,40,0.2)';
-      ctx.fill();
-      ctx.strokeStyle = mine ? (ready ? 'rgba(255,226,150,1)' : 'rgba(235,235,235,0.7)') : 'rgba(255,90,80,0.85)';
-      ctx.lineWidth = mine ? 4 : 2;
-      ctx.setLineDash(mine ? [] : [10, 6]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      if (mine) {
-        for (const f of [0.33, 0.66]) {
-          const ring = [];
-          for (let k = 0; k <= 10; k++) {
-            const a = arc.center - arc.half + (k / 10) * arc.half * 2;
-            ring.push(toCam(cam, s.x + Math.sin(a) * arc.range * f, 0, s.z + Math.cos(a) * arc.range * f));
-          }
-          ctx.strokeStyle = 'rgba(255,214,140,0.45)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          for (let k = 1; k < ring.length; k++) segment(ctx, cam, ring[k - 1], ring[k]);
-          ctx.stroke();
-        }
-        ctx.strokeStyle = 'rgba(255,226,150,0.9)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let k = 0; k <= 12; k++) {
-          const a = arc.center - arc.half + (k / 12) * arc.half * 2;
-          segment(ctx, cam, toCam(cam, s.x + Math.sin(a) * arc.range, 0, s.z + Math.cos(a) * arc.range), toCam(cam, s.x + Math.sin(a) * arc.range * 0.93, 0, s.z + Math.cos(a) * arc.range * 0.93));
-        }
-        ctx.stroke();
-        for (const f of [0.33, 0.66, 1]) {
-          const rp = project(cam, s.x + Math.sin(arc.center + arc.half) * arc.range * f, 0, s.z + Math.cos(arc.center + arc.half) * arc.range * f);
-          if (rp && rp.y > cam.hy + 6 && rp.x > 220 && rp.x < 800) {
-            ctx.font = `bold ${clamp(1800 / rp.d, 9, 14)}px Georgia, serif`;
-            ctx.fillStyle = 'rgba(255,236,190,0.95)';
-            ctx.textAlign = 'center';
-            ctx.fillText(`${Math.round(arc.range * f)} yd`, rp.x, rp.y - 3);
-          }
-        }
-        const lp = project(cam, s.x + Math.sin(arc.center) * arc.range * 1.06, 0, s.z + Math.cos(arc.center) * arc.range * 1.06);
-        if (lp && lp.y > cam.hy + 8 && lp.y < STAGE_H - 90 && lp.x > 220 && lp.x < 780) {
-          ctx.font = `bold ${clamp(3000 / lp.d, 11, 17)}px Georgia, serif`;
-          ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(30,18,10,0.65)';
-          const label = `${side === 'port' ? 'PORT' : 'STARBOARD'} GUN ARC${ready ? '' : ` · ${s.reload[side].toFixed(1)}s`}`;
-          ctx.fillText(label, lp.x + 1, lp.y + 1);
-          ctx.fillStyle = ready ? '#ffe2a6' : '#e6e6e6';
-          ctx.fillText(label, lp.x, lp.y);
-        }
-      }
+  const t = v.target && !v.target.sunk && !v.target.struck && !v.target.captured ? v.target : null;
+  const label = (str, wx, wz, col, size) => {
+    const q = project(cam, wx, 0, wz);
+    if (!q || q.y < cam.hy + 6 || q.y > STAGE_H - 116 || q.x < 30 || q.x > STAGE_W - 30) return;
+    ctx.font = `bold ${size}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    const w = ctx.measureText(str).width + 12;
+    ctx.fillStyle = 'rgba(14,10,6,0.72)';
+    ctx.fillRect(q.x - w / 2, q.y - size - 2, w, size + 8);
+    ctx.fillStyle = col;
+    ctx.fillText(str, q.x, q.y + 1);
+  };
+  const fan = (s, side, mine) => {
+    const arc = cannonArc(s, side);
+    const ready = s.reload[side] <= 0;
+    const poly = [toCam(cam, s.x, 0, s.z)];
+    for (let k = 0; k <= 18; k++) {
+      const a = arc.center - arc.half + (k / 18) * arc.half * 2;
+      poly.push(toCam(cam, s.x + Math.sin(a) * arc.range, 0, s.z + Math.cos(a) * arc.range));
     }
+    if (!pathPoly(ctx, cam, poly)) return;
+    ctx.fillStyle = mine ? (ready ? 'rgba(255,165,50,0.42)' : 'rgba(255,165,50,0.32)') : 'rgba(150,20,60,0.22)';
+    ctx.fill();
+    ctx.strokeStyle = mine ? 'rgba(255,214,120,1)' : 'rgba(205,40,90,0.95)';
+    ctx.lineWidth = mine ? 4 : 3;
+    ctx.setLineDash(mine ? [] : [12, 8]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // yard marks across the fan
+    for (const f of [1 / 3, 2 / 3]) {
+      ctx.strokeStyle = mine ? 'rgba(255,226,150,0.85)' : 'rgba(205,40,90,0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let k = 1; k <= 10; k++) {
+        const a0 = arc.center - arc.half + ((k - 1) / 10) * arc.half * 2;
+        const a1 = arc.center - arc.half + (k / 10) * arc.half * 2;
+        segment(ctx, cam, toCam(cam, s.x + Math.sin(a0) * arc.range * f, 0, s.z + Math.cos(a0) * arc.range * f), toCam(cam, s.x + Math.sin(a1) * arc.range * f, 0, s.z + Math.cos(a1) * arc.range * f));
+      }
+      ctx.stroke();
+      if (mine) label(`${Math.round(arc.range * f)} yd`, s.x + Math.sin(arc.center + arc.half * 0.82) * arc.range * f, s.z + Math.cos(arc.center + arc.half * 0.82) * arc.range * f, '#ffe2a6', 12);
+    }
+    const name = mine ? `${side === 'port' ? 'PORT' : 'STARBOARD'} ARC · ${Math.round(arc.range)} yd${ready ? '' : ` · ${s.reload[side].toFixed(1)}s`}` : `HER GUNS · ${Math.round(arc.range)} yd`;
+    const at = mine ? 0.55 : 0.8;
+    label(name, s.x + Math.sin(arc.center) * arc.range * at, s.z + Math.cos(arc.center) * arc.range * at, mine ? '#ffd27a' : '#ff8fb0', mine ? 16 : 13);
+  };
+  if (t) for (const side of ['port', 'starboard']) fan(t, side, false);
+  // With a target, paint the battery that faces her; a fan reaching back past the camera only clutters the view.
+  const facing = t ? (angleDiff(bearing(p.x, p.z, t.x, t.z), p.heading) >= 0 ? 'starboard' : 'port') : null;
+  for (const side of ['port', 'starboard']) {
+    if (facing && side !== facing) continue;
+    fan(p, side, true);
   }
 }
 
@@ -474,6 +512,9 @@ function shade(hex, k) {
   return `rgb(${r},${g},${b})`;
 }
 
+// While your ship is drawn, the screen boxes of its parts are kept so labels can stay off it.
+let silhouette = null;
+
 function polyItem(items, cam, pts, fill, stroke, lw = 1) {
   const c = clipNear(pts);
   if (c.length < 3) return;
@@ -481,6 +522,11 @@ function polyItem(items, cam, pts, fill, stroke, lw = 1) {
   for (const p of pts) d += p[2];
   d /= pts.length;
   const scr = c.map((p) => [cam.cx + (cam.f * p[0]) / p[2], cam.hy - (cam.f * p[1]) / p[2]]);
+  if (silhouette) {
+    const xs = scr.map((q) => q[0]);
+    const ys = scr.map((q) => q[1]);
+    silhouette.push({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+  }
   items.push({
     d,
     draw(ctx) {
@@ -555,12 +601,21 @@ export function shipFaces(s, cam, v, sky, items) {
   }
   const hullCol = s.side.hull;
   const flash = s.flash > 0 ? 1.4 : 1;
+  const boot = s.faction === 'player' ? '#8a5a32' : '#2b2422';
   for (const side of [-1, 1]) {
     for (let i = 0; i < N - 1; i++) {
       const a = st[i];
       const b = st[i + 1];
       const k = lightness(side, 0) * flash;
-      polyItem(items, cam, [P(side * a.w * 0.8, -0.6, a.z), P(side * b.w * 0.8, -0.6, b.z), P(side * b.w, b.d, b.z), P(side * a.w, a.d, a.z)], shade(hullCol, k), 'rgba(0,0,0,0.25)');
+      polyItem(items, cam, [P(side * a.w * 0.8, -0.6, a.z), P(side * b.w * 0.8, -0.6, b.z), P(side * b.w * 0.86, 0.45, b.z), P(side * a.w * 0.86, 0.45, a.z)], shade(boot, k), 'rgba(0,0,0,0.3)');
+      polyItem(items, cam, [P(side * a.w * 0.86, 0.45, a.z), P(side * b.w * 0.86, 0.45, b.z), P(side * b.w, b.d, b.z), P(side * a.w, a.d, a.z)], shade(hullCol, k), 'rgba(0,0,0,0.25)');
+      for (const f of [0.3, 0.86, 0.95]) {
+        const ya = 0.45 + (a.d - 0.45) * f;
+        const yb = 0.45 + (b.d - 0.45) * f;
+        const wa = a.w * (0.86 + 0.14 * f) + 0.04;
+        const wb = b.w * (0.86 + 0.14 * f) + 0.04;
+        lineItem(items, cam, P(side * wa, ya, a.z), P(side * wb, yb, b.z), 'rgba(20,12,8,0.45)', 0.05);
+      }
       if (i > 0 && i < N - 2) {
         const y0 = c.freeboard * 0.42;
         const y1 = c.freeboard * 0.72;
@@ -595,10 +650,18 @@ export function shipFaces(s, cam, v, sky, items) {
   const fill = (0.6 + 0.4 * (s.sailEff ?? 0.7)) * power;
   const sail = s.side.sail;
   const tear = s.sailDamage;
+  for (let i = 1; i < N - 2; i++) {
+    for (const x of [-0.33, 0, 0.33]) lineItem(items, cam, P(st[i].w * x, st[i].d - 0.2, st[i].z), P(st[i + 1].w * x, st[i + 1].d - 0.2, st[i + 1].z), 'rgba(60,40,20,0.35)', 0.04);
+  }
   c.masts.forEach((m, mi) => {
     const mz = (m.at - 0.5) * L;
     const deckY = c.freeboard + 0.5;
     lineItem(items, cam, P(0, deckY, mz), P(0, m.h, mz), '#3b2a1c', 0.45);
+    const wAt = (B / 2) * 0.95;
+    for (const sd of [-1, 1]) {
+      for (const dz of [-1.2, 0.2, 1.6]) lineItem(items, cam, P(0, m.h * 0.88, mz), P(sd * wAt, deckY, mz + dz), 'rgba(30,22,16,0.7)', 0.07);
+    }
+    lineItem(items, cam, P(0, m.h * 0.95, mz), P(0, c.freeboard + 1.5, mi === 0 ? -L / 2 : mz - L * 0.25), 'rgba(30,22,16,0.6)', 0.07);
     if (m.rig === 'square') {
       const tiers = [
         [0.3, 0.52, 1.55],
@@ -678,6 +741,12 @@ function squareSail(items, cam, P, mz, w, y0, y1, brace, bulge, col, tear, seed,
   const mr = at(w / 2, ym, bulge * 0.55);
   const tris = [[tl, tr, cc, 0.9], [tr, mr, cc, 0.5], [mr, br, cc, 0.2], [br, bl, cc, -0.1], [bl, ml, cc, 0.25], [ml, tl, cc, 0.6]];
   for (const [a, b, c2, n] of tris) polyItem(items, cam, [a, b, c2], sailShade(col, n + brace * 0.3), 'rgba(80,60,40,0.18)');
+  if (bulge > 0) {
+    for (const fx of [-0.3, -0.1, 0.1, 0.3]) {
+      lineItem(items, cam, at(w * fx, y1, 0), at(w * fx, ym, bulge * (1 - Math.abs(fx) * 1.5)), 'rgba(110,85,55,0.35)', 0.04);
+      lineItem(items, cam, at(w * fx, ym, bulge * (1 - Math.abs(fx) * 1.5)), at(w * fx * 0.95, y0, bulge * 0.5), 'rgba(110,85,55,0.35)', 0.04);
+    }
+  }
   if (mark && bulge > 0) {
     const r = Math.min(w, y1 - y0) * 0.18;
     const pts = [];
@@ -836,12 +905,12 @@ function effectItems(cam, v, items) {
     if (c[2] < 2) continue;
     const sx = cam.cx + (cam.f * c[0]) / c[2];
     const sy = cam.hy - (cam.f * c[1]) / c[2];
-    const r = Math.max(1.6, (cam.f * 0.55) / c[2]);
+    const r = Math.max(2, (cam.f * 0.6) / c[2]);
     const tail = b.trail[0] ? project(cam, b.trail[0].x, b.trail[0].y, b.trail[0].z) : null;
     items.push({ d: c[2], draw(ctx) {
       if (tail) {
-        ctx.strokeStyle = 'rgba(255,230,190,0.45)';
-        ctx.lineWidth = r * 0.9;
+        ctx.strokeStyle = 'rgba(255,236,200,0.8)';
+        ctx.lineWidth = r * 1.1;
         ctx.beginPath();
         ctx.moveTo(tail.x, tail.y);
         ctx.lineTo(sx, sy);

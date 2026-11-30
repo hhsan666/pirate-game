@@ -162,6 +162,7 @@ function playerControls(v, input, dt) {
   if (input.hit('KeyS', 'ArrowDown')) p.sail = Math.max(0, p.sail - 1);
   if (input.hit('Tab')) cycleTarget(v);
   if (input.hit('KeyC')) v.camMode = v.camMode === 'battle' ? 'helm' : 'battle';
+  if (input.hit('KeyH')) v.deckView = !v.deckView;
   if (input.hit('KeyR')) v.shot = 'round';
   if (input.hit('Digit4') && v.mods.flags.chain) v.shot = 'chain';
   if (input.hit('Digit5') && v.mods.flags.grape) v.shot = 'grape';
@@ -381,7 +382,6 @@ function handleEvents(v) {
     v.lastBroadside.told = true;
     const lb = v.lastBroadside;
     if (lb.hits > 0) {
-      banner(v, lb.hits >= 3 ? `${lb.hits} DIRECT HITS!` : `${lb.hits} HIT${lb.hits > 1 ? 'S' : ''}!`, `${lb.hits} of ${v.player.cls.guns} balls struck home`, '#f2c14e');
       logEvent(v, `Broadside: ${lb.hits} hits`);
       if (lb.hits >= 2 && !v.replay?.final) keepReplay(v, `LAST BROADSIDE · ${lb.hits} HITS`, lb.target);
     } else logEvent(v, 'Broadside fell short');
@@ -465,6 +465,42 @@ function sample(v) {
   if (v.samples.length && v.samples[v.samples.length - 1].sec === sec) return;
   const t = v.target;
   v.samples.push({ sec, hull: v.player.hull / v.player.maxHull, crew: v.player.crew / v.player.maxCrew, enemy: t ? t.hull / t.maxHull : null });
+}
+
+/** Is the ship upwind of the other, holding the weather gauge? */
+export function holdsWeatherGauge(v, a, b) {
+  return Math.abs(angleDiff(bearing(b.x, b.z, a.x, a.z), v.wind.from)) < 1.05;
+}
+
+/** The moment in three cards: the seamanship, the gunnery and the crew, in sea terms and numbers. */
+export function describeMoment(v) {
+  const p = v.player;
+  const t = v.target;
+  const knots = (p.speed * 0.62).toFixed(1);
+  const sail = { title: `${p.pointOfSail?.name ?? 'UNDER WAY'} ${Math.round(p.offWind ?? 0)}° · ${knots} KN`, lines: [`${Math.round(v.wind.knots)}-knot wind, ${['sails furled', 'battle sail', 'full sail'][p.sail]}: ${Math.round((p.sailEff ?? 0) * 100)}% of its drive.`] };
+  if (t && !t.sunk) {
+    const gauge = holdsWeatherGauge(v, p, t);
+    sail.lines.push(gauge ? 'Weather gauge: upwind of her, she must beat up to reach you.' : `She holds the weather gauge, ${Math.round(dist(p.x, p.z, t.x, t.z))} yd upwind.`);
+  }
+  let guns = { title: 'GUNS LOADED', lines: ['No target in sight: run down on the next sail.'] };
+  const lb = v.lastBroadside;
+  if (lb && v.time - lb.t < 7) {
+    const side = lb.side === 'port' ? 'Port' : 'Starboard';
+    const after = t ? Math.round((t.hull / t.maxHull) * 100) : 0;
+    const before = Math.round((lb.targetHull ?? 1) * 100);
+    guns = lb.told
+      ? { title: `${lb.hits}/${p.cls.guns} HITS · HULL ${before}→${after}%`, lines: [`${side} broadside at ${lb.range} yd, odds ${Math.round(lb.chance * 100)}%.`, lb.safe ? 'Fired from outside her arc: she cannot answer.' : 'Her guns bear on you too.'] }
+      : lb.hits > 0
+        ? { title: `${lb.hits}/${p.cls.guns} HITS · HULL ${before}→${after}%`, lines: [`${side} broadside at ${lb.range} yd, odds ${Math.round(lb.chance * 100)}%.`, lb.safe ? 'Fired from outside her arc: she cannot answer.' : 'Her guns bear on you too.'] }
+        : { title: `BROADSIDE · ${p.cls.guns} GUNS · ${lb.range} YD`, lines: [`${side} battery, odds ${Math.round(lb.chance * 100)}%.`, lb.safe ? 'Fired from outside her arc: she cannot answer.' : 'Her guns bear on you too.'] };
+  } else if (t && !t.sunk) {
+    const side = bestSide(v) ?? 'starboard';
+    const odds = Math.round(hitChance(p, side, t, v) * 100);
+    guns = { title: `${Math.round(dist(p.x, p.z, t.x, t.z))} YD · HIT ${odds}%`, lines: [odds ? `${side === 'port' ? 'Port' : 'Starboard'} guns bear on the ${t.cls.name}.` : 'Turn to bring a battery to bear.', `She mounts ${t.cls.guns * 2} guns, hull at ${Math.round((t.hull / t.maxHull) * 100)}%.`] };
+  }
+  const hold = Object.entries(p.cargo).filter(([, q]) => q > 0).map(([g, q]) => `${q} ${GOODS[g].name.toLowerCase()}`).slice(0, 2).join(', ');
+  const crew = { title: `${p.crew} HANDS · HOLD ${Math.round(clamp(p.cargoLoad, 0, 1.3) * 100)}%`, lines: [`Morale ${Math.round(v.morale)} · hold: ${hold || 'empty'}.`], portraits: true };
+  return [sail, guns, crew];
 }
 
 /** Three orders for the moment, each with its odds and its risk. */
